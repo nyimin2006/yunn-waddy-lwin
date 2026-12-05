@@ -1,0 +1,191 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ArrowUp, Moon, Sun } from 'lucide-react';
+import { Backdrop } from './components/Backdrop';
+import { PageFooter, TopBar } from './components/Chrome';
+import { Gallery } from './components/Gallery';
+import { IntroCard } from './components/IntroCard';
+import { Letter } from './components/Letter';
+import { Lightbox } from './components/Lightbox';
+import { MusicBar } from './components/MusicBar';
+import type { MusicBarHandle } from './components/MusicBar';
+import { Party } from './components/Party';
+import { applyTheme, burstHearts, hasStoredTheme, readTheme, storeTheme } from './lib';
+import type { Photo, Tab, Theme } from './lib';
+
+export function App() {
+  const [tab, setTab] = useState<Tab>('drawings');
+  const [theme, setTheme] = useState<Theme>(() => readTheme());
+  const [toast, setToast] = useState('');
+  const [showTop, setShowTop] = useState(false);
+  const [entered, setEntered] = useState(false);
+  const [showCover, setShowCover] = useState(true);
+  const [lb, setLb] = useState<{ open: boolean; items: Photo[]; idx: number }>({
+    open: false,
+    items: [],
+    idx: 0,
+  });
+
+  const toastTimer = useRef<number | null>(null);
+  const coverTimer = useRef<number | null>(null);
+  const musicRef = useRef<MusicBarHandle | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (coverTimer.current) window.clearTimeout(coverTimer.current);
+      if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    applyTheme(theme);
+  }, [theme]);
+
+  useEffect(() => {
+    if (!window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-color-scheme: light)');
+    const onChange = (e: MediaQueryListEvent) => {
+      if (!hasStoredTheme()) {
+        const next: Theme = e.matches ? 'light' : 'dark';
+        setTheme(next);
+        applyTheme(next);
+      }
+    };
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  useEffect(() => {
+    const onScroll = () => setShowTop(window.scrollY > 420);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [tab]);
+
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (el?.closest('a, button, video, input, [role="button"], [role="dialog"]')) return;
+      if (e.clientX && e.clientY) burstHearts(e.clientX, e.clientY, 3);
+    };
+    document.addEventListener('click', onClick);
+    return () => document.removeEventListener('click', onClick);
+  }, []);
+
+  const notify = useCallback((msg: string) => {
+    setToast(msg);
+    if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(''), 2200);
+  }, []);
+
+  function switchTab(next: Tab) {
+    setTab(next);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const gc = (window as { goatcounter?: { count?: (opts: { path: string }) => void } }).goatcounter;
+    gc?.count?.({ path: next === 'drawings' ? '/' : `/${next}` });
+  }
+
+  function flipTheme() {
+    const next: Theme = theme === 'light' ? 'dark' : 'light';
+    setTheme(next);
+    storeTheme(next);
+    applyTheme(next);
+  }
+
+  function openLightbox(items: Photo[], idx = 0) {
+    setLb({ open: true, items, idx });
+  }
+
+  function enterSite(withMusic: boolean) {
+    setEntered(true);
+    if (withMusic) musicRef.current?.start();
+    else musicRef.current?.mute();
+    if (coverTimer.current) window.clearTimeout(coverTimer.current);
+    const ms = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : 680;
+    coverTimer.current = window.setTimeout(() => setShowCover(false), ms);
+  }
+
+  const light = theme === 'light';
+
+  return (
+    <>
+      <Backdrop />
+
+      <div inert={showCover || lb.open}>
+        <TopBar tab={tab} onTab={switchTab} onNotify={notify} />
+
+        <main className="relative z-[2] mx-auto max-w-[920px] px-3.5 pb-28 pt-7 sm:px-6 sm:pb-20 sm:pt-11">
+          <div key={tab} className="fade-tab">
+            {tab === 'drawings' && (
+              <Gallery
+                lightboxOpen={lb.open}
+                coverOpen={showCover}
+                onTab={switchTab}
+                onLightbox={openLightbox}
+                onNotify={notify}
+              />
+            )}
+            {tab === 'murdoch' && (
+              <Party onTab={switchTab} onLightbox={openLightbox} onNotify={notify} />
+            )}
+            {tab === 'letter' && <Letter onTab={switchTab} />}
+          </div>
+
+          <PageFooter />
+        </main>
+
+        {showTop && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            aria-label="Scroll to top"
+            className="fixed bottom-[58px] right-3.5 z-[60] flex h-9 w-9 items-center justify-center rounded-full border border-[var(--rose-line)] bg-[var(--glass)] text-[var(--blush)] shadow-[0_10px_24px_rgba(0,0,0,0.28)] backdrop-blur-md transition duration-200 hover:-translate-y-0.5 hover:bg-[var(--rose)] hover:text-[#fff6f8] sm:bottom-16 sm:right-5"
+          >
+            <ArrowUp className="h-4 w-4" />
+          </button>
+        )}
+
+        <MusicBar ref={musicRef} onNotify={notify} waitForEnter={!entered} />
+
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            flipTheme();
+          }}
+          aria-pressed={light}
+          aria-label={light ? 'Switch to dark theme' : 'Switch to light theme'}
+          className="fixed bottom-3.5 right-3.5 z-[60] inline-flex h-9 w-9 items-center justify-center gap-1.5 rounded-full border border-[var(--rose-line)] bg-[var(--glass)] p-0 text-[0.82rem] font-semibold tracking-[0.03em] text-[var(--blush)] shadow-[0_10px_24px_rgba(0,0,0,0.28)] backdrop-blur-md transition duration-200 hover:-translate-y-0.5 hover:bg-[var(--rose)] hover:text-[#fff6f8] sm:bottom-5 sm:right-5 sm:h-auto sm:w-auto sm:px-3.5 sm:py-2"
+        >
+          {light ? <Moon className="h-4 w-4 sm:h-3.5 sm:w-3.5" /> : <Sun className="h-4 w-4 sm:h-3.5 sm:w-3.5" />}
+          <span className="hidden sm:inline">{light ? 'Dark' : 'Light'}</span>
+        </button>
+      </div>
+
+      <Lightbox
+        open={lb.open}
+        items={lb.items}
+        index={lb.idx}
+        onClose={() => setLb((p) => ({ ...p, open: false }))}
+        onIndex={(idx) => setLb((p) => ({ ...p, idx }))}
+        onNotify={notify}
+      />
+
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="toast-in pointer-events-none fixed bottom-16 left-1/2 z-[70] max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-full border border-[var(--rose-line)] bg-[var(--glass)] px-5 py-2 text-center text-[0.8rem] font-semibold tracking-[0.02em] text-[var(--ink-hi)] shadow-[0_12px_30px_rgba(0,0,0,0.34)] backdrop-blur-md sm:bottom-6 sm:whitespace-nowrap sm:text-[0.84rem]"
+        >
+          {toast}
+        </div>
+      )}
+
+      {showCover && <IntroCard onEnter={enterSite} />}
+    </>
+  );
+}
+
+export default App;

@@ -153,7 +153,14 @@ export function Gallery({ lightboxOpen, coverOpen, onTab, onLightbox, onNotify }
 
   const pickEdition = useCallback(
     (idx: number) => {
-      if (idx === selectedIdx) return;
+      if (idx === selectedIdx) {
+        if (swapTimerRef.current) {
+          window.clearTimeout(swapTimerRef.current);
+          swapTimerRef.current = null;
+        }
+        setSwitching(false);
+        return;
+      }
       if (swapTimerRef.current) window.clearTimeout(swapTimerRef.current);
       setSwitching(true);
       swapTimerRef.current = window.setTimeout(() => {
@@ -258,9 +265,12 @@ export function Gallery({ lightboxOpen, coverOpen, onTab, onLightbox, onNotify }
         ta.style.position = 'fixed';
         ta.style.opacity = '0';
         document.body.appendChild(ta);
-        ta.select();
-        ok = document.execCommand('copy');
-        ta.remove();
+        try {
+          ta.select();
+          ok = document.execCommand('copy');
+        } finally {
+          ta.remove();
+        }
       } catch {}
     }
     if (!ok) {

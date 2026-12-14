@@ -20,6 +20,7 @@ export type Photo = {
 };
 
 const THEME_KEY = 'site-theme';
+const REVOKE_MS = 15000;
 
 export function hasStoredTheme() {
   try {
@@ -71,7 +72,7 @@ export async function saveFile(url: string, name: string) {
     if (!res.ok) throw new Error('bad status');
     const objUrl = URL.createObjectURL(await res.blob());
     clickLink(objUrl, name);
-    setTimeout(() => URL.revokeObjectURL(objUrl), 1000);
+    setTimeout(() => URL.revokeObjectURL(objUrl), REVOKE_MS);
   } catch {
     clickLink(url, name);
   }
@@ -147,7 +148,7 @@ export async function saveScreenWallpaper(
 
     const url = URL.createObjectURL(blob);
     clickLink(url, `${prefix}-wallpaper-${cw}x${ch}.png`);
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setTimeout(() => URL.revokeObjectURL(url), REVOKE_MS);
     return { width: cw, height: ch };
   } catch {
     return null;
@@ -336,7 +337,7 @@ export async function savePoemCard(
     if (!blob) return false;
     const url = URL.createObjectURL(blob);
     clickLink(url, 'yunn-little-poem-card.png');
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setTimeout(() => URL.revokeObjectURL(url), REVOKE_MS);
     return true;
   } catch {
     return false;

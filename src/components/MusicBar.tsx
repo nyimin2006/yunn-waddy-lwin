@@ -41,6 +41,7 @@ export const MusicBar = forwardRef<MusicBarHandle, MusicBarProps>(function Music
     byBg: false,
     missing: false,
     fadingOut: false,
+    gestureStart: false,
     fadeId: 0,
     pauseOutTimer: 0,
     ctx: null as AudioContext | null,
@@ -105,15 +106,17 @@ export const MusicBar = forwardRef<MusicBarHandle, MusicBarProps>(function Music
   }, []);
 
   const fadeVolume = useCallback(
-    (audio: HTMLAudioElement) => {
+    (audio: HTMLAudioElement, fromCurrent = false) => {
       stopFade();
-      audio.volume = 0;
+      const startVol = fromCurrent ? audio.volume : 0;
+      if (!fromCurrent) audio.volume = 0;
       const steps = Math.max(1, Math.round(FADE_MS / STEP_MS));
       let n = 0;
       st.current.fadeId = window.setInterval(() => {
         n += 1;
         const p = Math.min(1, n / steps);
-        audio.volume = Math.min(VOL, p * p * (3 - 2 * p) * VOL);
+        const eased = p * p * (3 - 2 * p);
+        audio.volume = Math.min(VOL, startVol + (VOL - startVol) * eased);
         if (p >= 1) stopFade();
       }, STEP_MS);
     },
@@ -164,7 +167,7 @@ export const MusicBar = forwardRef<MusicBarHandle, MusicBarProps>(function Music
         if (!resumingFade) audio.volume = 0;
         await audio.play();
         if (resumingFade) setPlaying(true);
-        fadeVolume(audio);
+        fadeVolume(audio, resumingFade);
         return true;
       } catch (err) {
         const name = err instanceof DOMException ? err.name : '';
@@ -254,8 +257,11 @@ export const MusicBar = forwardRef<MusicBarHandle, MusicBarProps>(function Music
         s.userPaused = false;
         s.byVideo = false;
         s.byBg = false;
+        s.gestureStart = true;
         setPromptTap(false);
-        void playSong(false, true);
+        void playSong(false, true).then((ok) => {
+          if (!ok && !s.userPaused && !s.missing) setPromptTap(true);
+        });
       },
       mute: () => {
         const s = st.current;
@@ -311,24 +317,33 @@ export const MusicBar = forwardRef<MusicBarHandle, MusicBarProps>(function Music
       });
     };
 
-    void playSong(false, false).then((ok) => {
-      if (!dead && !ok && !s.userPaused && !s.missing) {
-        setPromptTap(true);
-        armed = true;
-        const opts = { capture: true, passive: true };
-        window.addEventListener('touchstart', onStart, opts);
-        window.addEventListener('touchmove', onMove, opts);
-        window.addEventListener('touchend', onUnlock, opts);
-        window.addEventListener('click', onUnlock, opts);
-        window.addEventListener('keydown', onUnlock, opts);
-      }
-    });
+    const arm = () => {
+      if (armed || dead) return;
+      armed = true;
+      const opts = { capture: true, passive: true };
+      window.addEventListener('touchstart', onStart, opts);
+      window.addEventListener('touchmove', onMove, opts);
+      window.addEventListener('touchend', onUnlock, opts);
+      window.addEventListener('click', onUnlock, opts);
+      window.addEventListener('keydown', onUnlock, opts);
+    };
+
+    if (promptTap) {
+      arm();
+    } else if (!s.gestureStart) {
+      void playSong(false, false).then((ok) => {
+        if (!dead && !ok && !s.userPaused && !s.missing) {
+          setPromptTap(true);
+          arm();
+        }
+      });
+    }
 
     return () => {
       dead = true;
       disarm();
     };
-  }, [waitForEnter, playSong]);
+  }, [waitForEnter, promptTap, playSong]);
 
   useEffect(() => {
     const onPlay = (e: Event) => {

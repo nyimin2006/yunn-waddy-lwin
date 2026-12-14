@@ -386,8 +386,8 @@ export function Gallery({ lightboxOpen, coverOpen, onTab, onLightbox, onNotify }
                       <img
                         src={current.src}
                         alt={current.alt}
-                        width={1000}
-                        height={1000}
+                        width={2000}
+                        height={2000}
                         fetchPriority="high"
                         className={`block h-full w-full object-contain transition duration-150 ${
                           switching ? 'scale-[0.988] opacity-30' : 'opacity-100'
@@ -497,8 +497,8 @@ export function Gallery({ lightboxOpen, coverOpen, onTab, onLightbox, onNotify }
                         <img
                           src={ed.src}
                           alt={ed.thumbAlt}
-                          width={1000}
-                          height={1000}
+                          width={2000}
+                          height={2000}
                           loading="lazy"
                           className="block h-full w-full object-contain transition duration-300 hover:scale-[1.03]"
                         />

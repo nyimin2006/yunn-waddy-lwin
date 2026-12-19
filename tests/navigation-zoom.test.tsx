@@ -1,0 +1,125 @@
+import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import type { Root } from 'react-dom/client';
+import { Gallery } from '../src/components/Gallery';
+import { Lightbox } from '../src/components/Lightbox';
+import { clampPan, trapDialogTab } from '../src/lib';
+import type { Photo } from '../src/lib';
+import { mountDom } from './setup';
+
+let dom: ReturnType<typeof mountDom>;
+let container: HTMLDivElement;
+let root: Root;
+
+beforeEach(() => {
+  dom = mountDom();
+  (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
+  container = dom.win.document.createElement('div');
+  dom.win.document.body.appendChild(container);
+  root = createRoot(container);
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  dom.cleanup();
+});
+
+describe('image navigation and zoom', () => {
+  it('clampPan returns zero at 1x and clamps within scaled bounds at 2x', () => {
+    expect(clampPan(50, -40, 1, 400, 300)).toEqual({ x: 0, y: 0 });
+    expect(clampPan(500, -500, 2, 400, 300)).toEqual({ x: 200, y: -150 });
+    expect(clampPan(80, -60, 2, 400, 300)).toEqual({ x: 80, y: -60 });
+  });
+
+  it('trapDialogTab wraps focus from last to first and first to last', () => {
+    const box = dom.win.document.createElement('div');
+    const b1 = dom.win.document.createElement('button');
+    const b2 = dom.win.document.createElement('button');
+    Object.defineProperty(b1, 'offsetParent', { value: box });
+    Object.defineProperty(b2, 'offsetParent', { value: box });
+    box.append(b1, b2);
+    dom.win.document.body.appendChild(box);
+
+    b2.focus();
+    const tabFwd = new dom.win.KeyboardEvent('keydown', { key: 'Tab', cancelable: true });
+    trapDialogTab(tabFwd as unknown as KeyboardEvent, box as unknown as HTMLElement);
+    expect(dom.win.document.activeElement).toBe(b1);
+
+    b1.focus();
+    const tabBack = new dom.win.KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, cancelable: true });
+    trapDialogTab(tabBack as unknown as KeyboardEvent, box as unknown as HTMLElement);
+    expect(dom.win.document.activeElement).toBe(b2);
+  });
+
+  it('Lightbox navigates wrap-around, toggles 2x/1x zoom, and closes on Escape', () => {
+    const items: Photo[] = [
+      { src: 'a.jpg', downloadName: 'a.jpg', alt: 'Photo A' },
+      { src: 'b.jpg', downloadName: 'b.jpg', alt: 'Photo B' },
+    ];
+    let currentIdx = 0;
+    let closed = false;
+
+    const render = (idx: number) =>
+      act(() => {
+        root.render(
+          <Lightbox
+            open
+            items={items}
+            index={idx}
+            onClose={() => {
+              closed = true;
+            }}
+            onIndex={(next) => {
+              currentIdx = next;
+              render(next);
+            }}
+            onNotify={() => {}}
+          />,
+        );
+      });
+
+    render(0);
+    const prevBtn = container.querySelector('button[aria-label="Previous photo"]') as HTMLButtonElement;
+    act(() => prevBtn.click());
+    expect(currentIdx).toBe(-1);
+    expect(container.textContent).toContain('2 / 2');
+
+    const zoomBtn = container.querySelector('button[aria-label="Zoom in"]') as HTMLButtonElement;
+    act(() => zoomBtn.click());
+    expect(container.querySelector('button[aria-label="Zoom out"]')).not.toBeNull();
+    const img = container.querySelector('img') as HTMLImageElement;
+    expect(img.style.transform).toContain('scale(2)');
+
+    act(() => {
+      dom.win.document.dispatchEvent(new dom.win.KeyboardEvent('keydown', { key: 'Escape' }) as unknown as Event);
+    });
+    expect(closed).toBe(true);
+  });
+
+  it('Gallery switches editions via arrows and ArrowRight key', async () => {
+    await act(async () => {
+      root.render(
+        <Gallery
+          lightboxOpen={false}
+          coverOpen={false}
+          onTab={() => {}}
+          onLightbox={() => {}}
+          onNotify={() => {}}
+        />,
+      );
+    });
+
+    expect(container.textContent).toContain('To Yunn Waddy Lwin');
+    const nextBtn = container.querySelector('button[aria-label="Next bouquet"]') as HTMLButtonElement;
+    act(() => nextBtn.click());
+    await new Promise((r) => setTimeout(r, 150));
+    expect(container.textContent).toContain('To Vienna');
+
+    act(() => {
+      dom.win.window.dispatchEvent(new dom.win.KeyboardEvent('keydown', { key: 'ArrowLeft' }) as unknown as Event);
+    });
+    await new Promise((r) => setTimeout(r, 150));
+    expect(container.textContent).toContain('To Yunn Waddy Lwin');
+  });
+});

@@ -1,0 +1,118 @@
+import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import { act, createRef } from 'react';
+import { createRoot } from 'react-dom/client';
+import type { Root } from 'react-dom/client';
+import { MusicBar } from '../src/components/MusicBar';
+import type { MusicBarHandle } from '../src/components/MusicBar';
+import { mountDom } from './setup';
+
+let dom: ReturnType<typeof mountDom>;
+let container: HTMLDivElement;
+let root: Root;
+
+beforeEach(() => {
+  dom = mountDom();
+  (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
+  container = dom.win.document.createElement('div');
+  dom.win.document.body.appendChild(container);
+  root = createRoot(container);
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  dom.cleanup();
+});
+
+function mockAudioElement(audio: HTMLAudioElement) {
+  let paused = true;
+  let vol = 1;
+  Object.defineProperty(audio, 'paused', { get: () => paused, configurable: true });
+  Object.defineProperty(audio, 'volume', {
+    get: () => vol,
+    set: (v: number) => {
+      vol = v;
+    },
+    configurable: true,
+  });
+  audio.play = async () => {
+    paused = false;
+    audio.dispatchEvent(new dom.win.Event('play') as unknown as Event);
+  };
+  audio.pause = () => {
+    paused = true;
+    audio.dispatchEvent(new dom.win.Event('pause') as unknown as Event);
+  };
+}
+
+describe('audio state transitions', () => {
+  it('starts on handle.start(), pauses on background blur, and resumes on focus', async () => {
+    const ref = createRef<MusicBarHandle>();
+    await act(async () => {
+      root.render(<MusicBar ref={ref} onNotify={() => {}} waitForEnter />);
+    });
+
+    const audio = container.querySelector('audio') as HTMLAudioElement;
+    mockAudioElement(audio);
+
+    await act(async () => {
+      ref.current?.start();
+    });
+    expect(audio.paused).toBe(false);
+    expect(container.querySelector('[data-music-toggle="true"]')?.getAttribute('aria-pressed')).toBe('true');
+
+    await act(async () => {
+      dom.win.window.dispatchEvent(new dom.win.Event('blur') as unknown as Event);
+    });
+    expect(audio.paused).toBe(true);
+
+    await act(async () => {
+      dom.win.window.dispatchEvent(new dom.win.Event('focus') as unknown as Event);
+    });
+    expect(audio.paused).toBe(false);
+  });
+
+  it('ducks audio when video plays and resumes on video-unmount', async () => {
+    const ref = createRef<MusicBarHandle>();
+    await act(async () => {
+      root.render(<MusicBar ref={ref} onNotify={() => {}} waitForEnter />);
+    });
+
+    const audio = container.querySelector('audio') as HTMLAudioElement;
+    mockAudioElement(audio);
+    await act(async () => ref.current?.start());
+    expect(audio.paused).toBe(false);
+
+    const video = dom.win.document.createElement('video');
+    dom.win.document.body.appendChild(video);
+    await act(async () => {
+      video.dispatchEvent(new dom.win.Event('play', { bubbles: false }) as unknown as Event);
+    });
+    expect(audio.paused).toBe(true);
+
+    await act(async () => {
+      dom.win.window.dispatchEvent(new dom.win.Event('video-unmount') as unknown as Event);
+    });
+    expect(audio.paused).toBe(false);
+  });
+
+  it('mute() pauses playback and prevents background auto-resume', async () => {
+    const ref = createRef<MusicBarHandle>();
+    await act(async () => {
+      root.render(<MusicBar ref={ref} onNotify={() => {}} waitForEnter />);
+    });
+
+    const audio = container.querySelector('audio') as HTMLAudioElement;
+    mockAudioElement(audio);
+    await act(async () => ref.current?.start());
+    expect(audio.paused).toBe(false);
+
+    await act(async () => ref.current?.mute());
+    expect(audio.paused).toBe(true);
+
+    await act(async () => {
+      dom.win.window.dispatchEvent(new dom.win.Event('blur') as unknown as Event);
+      dom.win.window.dispatchEvent(new dom.win.Event('focus') as unknown as Event);
+    });
+    expect(audio.paused).toBe(true);
+  });
+});

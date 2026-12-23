@@ -132,7 +132,7 @@ export function Party({ onTab, onLightbox, onNotify }: PartyProps) {
 
   return (
     <>
-      <section className="hero-glow relative mx-auto max-w-[660px] text-center">
+      <section className="relative mx-auto max-w-[660px] text-center">
         <div className="mb-3 flex justify-center">
           <p className="eyebrow text-[0.72rem] font-semibold uppercase tracking-[0.24em]">
             Murdoch University · 2026

@@ -45,7 +45,7 @@ export function IntroCard({ onEnter }: { onEnter: (withMusic: boolean) => void }
       <div className="cover-box relative mx-auto w-full max-w-[460px] px-6 py-10 text-center sm:px-9 sm:py-12">
         <Corners />
 
-        <div className="hero-badge mb-5 inline-flex h-14 w-14 items-center justify-center rounded-full border border-[var(--gold-line)] bg-[radial-gradient(circle,var(--tint-2)_0%,var(--tint)_60%,transparent_88%)] text-[var(--rose-lt)] shadow-[0_0_26px_rgba(228,99,129,0.28)]">
+        <div className="relative mb-5 inline-flex h-14 w-14 items-center justify-center rounded-full border border-[var(--gold-line)] bg-[radial-gradient(circle,var(--tint-2)_0%,var(--tint)_60%,transparent_88%)] text-[var(--rose-lt)] shadow-[0_0_26px_rgba(228,99,129,0.28)]">
           <Heart className="h-[22px] w-[22px] fill-current" />
         </div>
 

@@ -4,7 +4,7 @@ const VOL = 0.18;
 const FADE_SEC = 2.6;
 const FADE_MS = 2600;
 const STEP_MS = 40;
-const MISSING_MSG = 'Add public/assets/i-think-they-call-this-love.mp3 to play ♥';
+const MISSING_MSG = "Couldn't load the song. Tap again to retry.";
 
 export function useBackgroundAudio({
   onNotify,
@@ -67,6 +67,11 @@ export function useBackgroundAudio({
       return { ctx: s.ctx, gain: s.gain };
     }
     if (!create) return null;
+
+    const nav = navigator as Navigator & { audioSession?: { type: string } };
+    try {
+      if (nav.audioSession) nav.audioSession.type = 'playback';
+    } catch {}
 
     const AudioCtx =
       window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -369,7 +374,6 @@ export function useBackgroundAudio({
     document.addEventListener('visibilitychange', onVis);
     document.addEventListener('freeze', pauseForBackground);
     window.addEventListener('pagehide', pauseForBackground);
-    window.addEventListener('beforeunload', pauseForBackground);
     window.addEventListener('blur', pauseForBackground);
     window.addEventListener('focus', resumeFromBackground);
     window.addEventListener('pageshow', onShow);
@@ -378,7 +382,6 @@ export function useBackgroundAudio({
       document.removeEventListener('visibilitychange', onVis);
       document.removeEventListener('freeze', pauseForBackground);
       window.removeEventListener('pagehide', pauseForBackground);
-      window.removeEventListener('beforeunload', pauseForBackground);
       window.removeEventListener('blur', pauseForBackground);
       window.removeEventListener('focus', resumeFromBackground);
       window.removeEventListener('pageshow', onShow);
@@ -399,6 +402,10 @@ export function useBackgroundAudio({
     }
     s.userPaused = false;
     setPromptTap(false);
+    if (s.missing) {
+      s.missing = false;
+      audioRef.current?.load();
+    }
     await playSong(true, true);
   }
 

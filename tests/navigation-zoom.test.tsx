@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
+import { App } from '../src/App';
 import { Gallery } from '../src/components/Gallery';
 import { Lightbox } from '../src/components/Lightbox';
 import { clampPan, trapDialogTab } from '../src/lib';
@@ -113,13 +114,40 @@ describe('image navigation and zoom', () => {
     expect(container.textContent).toContain('To Yunn Waddy Lwin');
     const nextBtn = container.querySelector('button[aria-label="Next bouquet"]') as HTMLButtonElement;
     act(() => nextBtn.click());
-    await new Promise((r) => setTimeout(r, 150));
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 150));
+    });
     expect(container.textContent).toContain('To Vienna');
 
     act(() => {
       dom.win.window.dispatchEvent(new dom.win.KeyboardEvent('keydown', { key: 'ArrowLeft' }) as unknown as Event);
     });
-    await new Promise((r) => setTimeout(r, 150));
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 150));
+    });
     expect(container.textContent).toContain('To Yunn Waddy Lwin');
+  });
+
+  it('App syncs tab from hash, pushes history, and closes Lightbox on popstate', async () => {
+    dom.win.location.hash = '#letter';
+    await act(async () => {
+      root.render(<App />);
+    });
+    expect(container.textContent).toContain('Good luck in your new journey');
+
+    const murdochBtn = Array.from(container.querySelectorAll('button')).find(
+      (b) => b.textContent === 'Murdoch Party',
+    ) as HTMLButtonElement;
+    await act(async () => murdochBtn.click());
+    expect(dom.win.location.hash).toBe('#murdoch');
+
+    const openBtn = container.querySelector('button[aria-label^="Open "]') as HTMLButtonElement;
+    await act(async () => openBtn.click());
+    expect(container.querySelector('[role="dialog"][aria-label="Full Image View"]')).not.toBeNull();
+
+    await act(async () => {
+      dom.win.window.dispatchEvent(new dom.win.Event('popstate') as unknown as Event);
+    });
+    expect(container.querySelector('[role="dialog"][aria-label="Full Image View"]')).toBeNull();
   });
 });

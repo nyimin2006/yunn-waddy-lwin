@@ -4,6 +4,7 @@ export const editions: Edition[] = [
   {
     id: 'yunn',
     src: 'assets/photo-yunn.jpg',
+    thumbSrc: 'assets/thumb-yunn.jpg',
     downloadName: 'yunn-waddy-lwin-edition.jpg',
     title: 'To Yunn Waddy Lwin',
     alt: 'To Yunn Waddy Lwin From Nyi Min Htet',
@@ -14,6 +15,7 @@ export const editions: Edition[] = [
   {
     id: 'vienna',
     src: 'assets/photo-vienna.jpg',
+    thumbSrc: 'assets/thumb-vienna.jpg',
     downloadName: 'yunn-waddy-lwin-vienna-edition.jpg',
     title: 'To Vienna',
     alt: 'To Vienna From Nyi Min Htet',
@@ -24,6 +26,7 @@ export const editions: Edition[] = [
   {
     id: 'clean',
     src: 'assets/photo-clean.jpg',
+    thumbSrc: 'assets/thumb-clean.jpg',
     downloadName: 'yunn-waddy-lwin-original-art.jpg',
     title: 'Just the bouquet',
     alt: 'Bouquet Artwork Clean',

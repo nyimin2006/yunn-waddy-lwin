@@ -42,9 +42,24 @@ describe('download functionality', () => {
     const revoked: string[] = [];
     URL.revokeObjectURL = (u: string) => revoked.push(u);
 
-    await saveFile('assets/photo-yunn.jpg', 'yunn.jpg');
-    expect(clicks).toEqual([{ href: 'blob:mock-url', download: 'yunn.jpg' }]);
-    expect(revoked).toEqual([]);
+    const origSetTimeout = globalThis.setTimeout;
+    const scheduled: Array<{ fn: () => void; ms: number }> = [];
+    globalThis.setTimeout = ((fn: () => void, ms?: number) => {
+      scheduled.push({ fn, ms: ms ?? 0 });
+      return 0 as unknown as ReturnType<typeof setTimeout>;
+    }) as typeof setTimeout;
+
+    try {
+      await saveFile('assets/photo-yunn.jpg', 'yunn.jpg');
+      expect(clicks).toEqual([{ href: 'blob:mock-url', download: 'yunn.jpg' }]);
+      expect(revoked).toEqual([]);
+      const revokeJob = scheduled.find((s) => s.ms === 15000);
+      expect(revokeJob).toBeDefined();
+      revokeJob?.fn();
+      expect(revoked).toEqual(['blob:mock-url']);
+    } finally {
+      globalThis.setTimeout = origSetTimeout;
+    }
   });
 
   it('saveFile falls back to direct URL when fetch fails', async () => {

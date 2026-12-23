@@ -146,7 +146,7 @@ export function Gallery({ lightboxOpen, coverOpen, onTab, onLightbox, onNotify }
 
   return (
     <>
-      <section className="hero-glow relative mx-auto max-w-[660px] text-center">
+      <section className="relative mx-auto max-w-[660px] text-center">
         <button
           type="button"
           onClick={(e) => {
@@ -156,7 +156,7 @@ export function Gallery({ lightboxOpen, coverOpen, onTab, onLightbox, onNotify }
           }}
           title="Click for a little surprise"
           aria-label="Heart burst"
-          className="hero-badge mb-3.5 inline-flex h-12 w-12 items-center justify-center rounded-full border border-[var(--gold-line)] bg-[radial-gradient(circle,var(--tint-2)_0%,var(--tint)_60%,transparent_88%)] text-[var(--rose-lt)] shadow-[0_0_24px_rgba(228,99,129,0.24)] transition duration-300 hover:scale-110 sm:mb-4 sm:h-14 sm:w-14"
+          className="relative mb-3.5 inline-flex h-12 w-12 items-center justify-center rounded-full border border-[var(--gold-line)] bg-[radial-gradient(circle,var(--tint-2)_0%,var(--tint)_60%,transparent_88%)] text-[var(--rose-lt)] shadow-[0_0_24px_rgba(228,99,129,0.24)] transition duration-300 hover:scale-110 sm:mb-4 sm:h-14 sm:w-14"
         >
           <Heart className="h-[20px] w-[20px] fill-current sm:h-[22px] sm:w-[22px]" />
         </button>
@@ -225,7 +225,7 @@ export function Gallery({ lightboxOpen, coverOpen, onTab, onLightbox, onNotify }
                   touchXRef.current = null;
                   if (Math.abs(dx) >= 40) stepEdition(dx < 0 ? 1 : -1);
                 }}
-                className="stage-glow min-w-0 flex-1 max-w-[536px] touch-pan-y"
+                className="relative min-w-0 flex-1 max-w-[536px] touch-pan-y"
               >
                 <div className="art-frame p-2.5 sm:p-4">
                   <div className="group relative aspect-square w-full overflow-hidden rounded-[12px] bg-[#0a0608] transition duration-300">
@@ -343,10 +343,10 @@ export function Gallery({ lightboxOpen, coverOpen, onTab, onLightbox, onNotify }
                     >
                       <div className="aspect-square w-full overflow-hidden rounded-[10px] bg-[#0a0608]">
                         <img
-                          src={ed.src}
+                          src={ed.thumbSrc ?? ed.src}
                           alt={ed.thumbAlt}
-                          width={2000}
-                          height={2000}
+                          width={600}
+                          height={600}
                           loading="lazy"
                           className="block h-full w-full object-contain transition duration-300 hover:scale-[1.03]"
                         />

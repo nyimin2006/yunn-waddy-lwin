@@ -4,6 +4,7 @@ export type Theme = 'dark' | 'light';
 export type Edition = {
   id: string;
   src: string;
+  thumbSrc?: string;
   downloadName: string;
   title: string;
   alt: string;

@@ -15,8 +15,14 @@ import type { Photo, Tab, Theme } from './lib';
 const fabCls =
   'fixed right-3.5 z-[60] flex h-10 items-center justify-center rounded-full border border-[var(--rose-line)] bg-[var(--glass)] text-[var(--blush)] shadow-[0_10px_24px_rgba(0,0,0,0.28)] backdrop-blur-md transition duration-200 hover:-translate-y-0.5 hover:bg-[var(--rose)] hover:text-[#fff6f8] sm:right-5';
 
+function tabFromHash(h: string): Tab {
+  if (h === '#murdoch') return 'murdoch';
+  if (h === '#letter') return 'letter';
+  return 'drawings';
+}
+
 export function App() {
-  const [tab, setTab] = useState<Tab>('drawings');
+  const [tab, setTab] = useState<Tab>(() => tabFromHash(window.location.hash));
   const [theme, setTheme] = useState<Theme>(() => readTheme());
   const [toast, setToast] = useState('');
   const [showTop, setShowTop] = useState(false);
@@ -31,6 +37,31 @@ export function App() {
   const toastTimer = useRef<number | null>(null);
   const coverTimer = useRef<number | null>(null);
   const musicRef = useRef<MusicBarHandle | null>(null);
+  const lbOpenRef = useRef(false);
+  const lbPushedRef = useRef(false);
+
+  useEffect(() => {
+    lbOpenRef.current = lb.open;
+  }, [lb.open]);
+
+  useEffect(() => {
+    const onPop = () => {
+      if (lbOpenRef.current) {
+        lbPushedRef.current = false;
+        setLb((p) => ({ ...p, open: false }));
+        return;
+      }
+      setTab(tabFromHash(window.location.hash));
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+    const onHash = () => setTab(tabFromHash(window.location.hash));
+    window.addEventListener('popstate', onPop);
+    window.addEventListener('hashchange', onHash);
+    return () => {
+      window.removeEventListener('popstate', onPop);
+      window.removeEventListener('hashchange', onHash);
+    };
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -79,6 +110,10 @@ export function App() {
   }, []);
 
   function switchTab(next: Tab) {
+    if (next !== tab) {
+      const url = next === 'drawings' ? window.location.pathname + window.location.search : `#${next}`;
+      window.history.pushState({ tab: next }, '', url);
+    }
     setTab(next);
     window.scrollTo({ top: 0, behavior: 'smooth' });
     const gc = (window as { goatcounter?: { count?: (opts: { path: string }) => void } }).goatcounter;
@@ -92,7 +127,19 @@ export function App() {
   }
 
   function openLightbox(items: Photo[], idx = 0) {
+    if (!lbOpenRef.current) {
+      window.history.pushState({ tab, lb: true }, '', window.location.href);
+      lbPushedRef.current = true;
+    }
     setLb({ open: true, items, idx });
+  }
+
+  function closeLightbox() {
+    setLb((p) => ({ ...p, open: false }));
+    if (lbPushedRef.current) {
+      lbPushedRef.current = false;
+      window.history.back();
+    }
   }
 
   function enterSite(withMusic: boolean) {
@@ -168,20 +215,20 @@ export function App() {
         open={lb.open}
         items={lb.items}
         index={lb.idx}
-        onClose={() => setLb((p) => ({ ...p, open: false }))}
+        onClose={closeLightbox}
         onIndex={(idx) => setLb((p) => ({ ...p, idx }))}
         onNotify={notify}
       />
 
-      {toast && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="toast-in pointer-events-none fixed bottom-16 left-1/2 z-[70] max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-full border border-[var(--rose-line)] bg-[var(--glass)] px-5 py-2 text-center text-[0.8rem] font-semibold tracking-[0.02em] text-[var(--ink-hi)] shadow-[0_12px_30px_rgba(0,0,0,0.34)] backdrop-blur-md sm:bottom-6 sm:whitespace-nowrap sm:text-[0.84rem]"
-        >
-          {toast}
-        </div>
-      )}
+      <div
+        role="status"
+        aria-live="polite"
+        className={`pointer-events-none fixed bottom-16 left-1/2 z-[70] max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-full border border-[var(--rose-line)] bg-[var(--glass)] px-5 py-2 text-center text-[0.8rem] font-semibold tracking-[0.02em] text-[var(--ink-hi)] shadow-[0_12px_30px_rgba(0,0,0,0.34)] backdrop-blur-md sm:bottom-6 sm:whitespace-nowrap sm:text-[0.84rem] ${
+          toast ? 'toast-in opacity-100' : 'opacity-0'
+        }`}
+      >
+        {toast}
+      </div>
 
       {showCover && <IntroCard onEnter={enterSite} />}
     </>

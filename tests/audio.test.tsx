@@ -115,4 +115,29 @@ describe('audio state transitions', () => {
     });
     expect(audio.paused).toBe(true);
   });
+
+  it('retries loading on tap after an audio error and shows user-friendly message on failure', async () => {
+    const notes: string[] = [];
+    await act(async () => {
+      root.render(<MusicBar onNotify={(m) => notes.push(m)} waitForEnter />);
+    });
+
+    const audio = container.querySelector('audio') as HTMLAudioElement;
+    let loadCalls = 0;
+    audio.load = () => {
+      loadCalls += 1;
+    };
+    audio.play = async () => {
+      throw new dom.win.DOMException('network error', 'NotSupportedError');
+    };
+
+    await act(async () => {
+      audio.dispatchEvent(new dom.win.Event('error') as unknown as Event);
+    });
+
+    const btn = container.querySelector('[data-music-toggle="true"]') as HTMLButtonElement;
+    await act(async () => btn.click());
+    expect(loadCalls).toBe(1);
+    expect(notes).toContain("Couldn't load the song. Tap again to retry.");
+  });
 });

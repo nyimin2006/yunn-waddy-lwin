@@ -26,7 +26,7 @@ export function Letter({ onTab }: { onTab: (t: Tab) => void }) {
 
   return (
     <div className="mx-auto flex max-w-[780px] flex-col items-center">
-      <header className="hero-glow relative mb-6 text-center sm:mb-7">
+      <header className="relative mb-6 text-center sm:mb-7">
         <div className="mb-3 flex justify-center">
           <p className="eyebrow text-[0.72rem] font-semibold uppercase tracking-[0.24em]">
             For Yunn Waddy Lwin

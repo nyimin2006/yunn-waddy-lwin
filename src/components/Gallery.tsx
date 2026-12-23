@@ -440,7 +440,7 @@ export function Gallery({ lightboxOpen, coverOpen, onTab, onLightbox, onNotify }
                 Farewell Letter
               </h3>
               <p className="text-[0.84rem] text-[var(--muted)]">
-                Sealed with a heart. Open to read the note I wrote for you.
+                Open to read the note I wrote for you.
               </p>
             </div>
           </div>

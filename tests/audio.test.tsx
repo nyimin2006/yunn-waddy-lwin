@@ -140,4 +140,28 @@ describe('audio state transitions', () => {
     expect(loadCalls).toBe(1);
     expect(notes).toContain("Couldn't load the song. Tap again to retry.");
   });
+
+  it('start() clears prior audio error, calls load(), and starts playback', async () => {
+    const ref = createRef<MusicBarHandle>();
+    await act(async () => {
+      root.render(<MusicBar ref={ref} onNotify={() => {}} waitForEnter />);
+    });
+
+    const audio = container.querySelector('audio') as HTMLAudioElement;
+    mockAudioElement(audio);
+    let loadCalls = 0;
+    audio.load = () => {
+      loadCalls += 1;
+    };
+
+    await act(async () => {
+      audio.dispatchEvent(new dom.win.Event('error') as unknown as Event);
+    });
+
+    await act(async () => {
+      ref.current?.start();
+    });
+    expect(loadCalls).toBe(1);
+    expect(audio.paused).toBe(false);
+  });
 });

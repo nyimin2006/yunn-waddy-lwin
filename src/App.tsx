@@ -39,20 +39,33 @@ export function App() {
   const musicRef = useRef<MusicBarHandle | null>(null);
   const lbOpenRef = useRef(false);
   const lbPushedRef = useRef(false);
+  const ignoringPopRef = useRef(false);
+  const tabRef = useRef(tab);
 
   useEffect(() => {
     lbOpenRef.current = lb.open;
   }, [lb.open]);
 
   useEffect(() => {
+    tabRef.current = tab;
+  }, [tab]);
+
+  useEffect(() => {
     const onPop = () => {
+      if (ignoringPopRef.current) {
+        ignoringPopRef.current = false;
+        return;
+      }
       if (lbOpenRef.current) {
         lbPushedRef.current = false;
         setLb((p) => ({ ...p, open: false }));
         return;
       }
-      setTab(tabFromHash(window.location.hash));
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      const next = tabFromHash(window.location.hash);
+      if (next !== tabRef.current) {
+        setTab(next);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
     };
     const onHash = () => setTab(tabFromHash(window.location.hash));
     window.addEventListener('popstate', onPop);
@@ -138,6 +151,7 @@ export function App() {
     setLb((p) => ({ ...p, open: false }));
     if (lbPushedRef.current) {
       lbPushedRef.current = false;
+      ignoringPopRef.current = true;
       window.history.back();
     }
   }
@@ -211,14 +225,16 @@ export function App() {
         </button>
       </div>
 
-      <Lightbox
-        open={lb.open}
-        items={lb.items}
-        index={lb.idx}
-        onClose={closeLightbox}
-        onIndex={(idx) => setLb((p) => ({ ...p, idx }))}
-        onNotify={notify}
-      />
+      {lb.open && (
+        <Lightbox
+          open
+          items={lb.items}
+          index={lb.idx}
+          onClose={closeLightbox}
+          onIndex={(idx) => setLb((p) => ({ ...p, idx }))}
+          onNotify={notify}
+        />
+      )}
 
       <div
         role="status"

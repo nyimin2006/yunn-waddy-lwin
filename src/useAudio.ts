@@ -245,6 +245,10 @@ export function useBackgroundAudio({
     s.byBg = false;
     s.gestureStart = true;
     setPromptTap(false);
+    if (s.missing) {
+      s.missing = false;
+      audioRef.current?.load();
+    }
     void playSong(false, true).then((ok) => {
       if (!ok && !s.userPaused && !s.missing) setPromptTap(true);
     });

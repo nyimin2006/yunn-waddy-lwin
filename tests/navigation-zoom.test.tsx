@@ -150,4 +150,40 @@ describe('image navigation and zoom', () => {
     });
     expect(container.querySelector('[role="dialog"][aria-label="Full Image View"]')).toBeNull();
   });
+
+  it('closing Lightbox via X does not scroll to top, and Back resets 2x zoom for next photo', async () => {
+    let scrollCalls = 0;
+    dom.win.window.scrollTo = (() => {
+      scrollCalls += 1;
+    }) as typeof dom.win.window.scrollTo;
+
+    await act(async () => {
+      root.render(<App />);
+    });
+
+    const zoomOpenBtn = container.querySelector('button[aria-label^="Zoom "]') as HTMLButtonElement;
+    await act(async () => zoomOpenBtn.click());
+    const dialog = container.querySelector('[role="dialog"][aria-label="Full Image View"]') as HTMLElement;
+    expect(dialog).not.toBeNull();
+
+    const zoomInBtn = dialog.querySelector('button[aria-label="Zoom in"]') as HTMLButtonElement;
+    await act(async () => zoomInBtn.click());
+    expect(dialog.querySelector('button[aria-label="Zoom out"]')).not.toBeNull();
+
+    await act(async () => {
+      dom.win.window.dispatchEvent(new dom.win.Event('popstate') as unknown as Event);
+    });
+    expect(container.querySelector('[role="dialog"][aria-label="Full Image View"]')).toBeNull();
+
+    await act(async () => zoomOpenBtn.click());
+    const reopened = container.querySelector('[role="dialog"][aria-label="Full Image View"]') as HTMLElement;
+    expect(reopened.querySelector('button[aria-label="Zoom in"]')).not.toBeNull();
+
+    const closeBtn = reopened.querySelector('button[aria-label="Close"]') as HTMLButtonElement;
+    await act(async () => closeBtn.click());
+    await act(async () => {
+      dom.win.window.dispatchEvent(new dom.win.Event('popstate') as unknown as Event);
+    });
+    expect(scrollCalls).toBe(0);
+  });
 });

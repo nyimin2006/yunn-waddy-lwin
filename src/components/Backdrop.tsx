@@ -9,22 +9,22 @@ function rng(n: number) {
 export function Backdrop() {
   const { petals, hearts, sparks } = useMemo(() => {
     const mobile = typeof window !== 'undefined' && window.innerWidth <= 640;
-    const pCount = mobile ? 18 : 32;
+    const pCount = mobile ? 28 : 48;
     const hCount = mobile ? 24 : 40;
     const sCount = mobile ? 8 : 14;
 
     return {
       petals: Array.from({ length: pCount }, (_, i) => {
-        const dur = rng(i + 201) * 8 + (mobile ? 11 : 10);
+        const dur = rng(i + 201) * 9 + (mobile ? 12 : 11);
         return {
           id: i,
           alt: i % 2 === 1,
-          up: i % 3 === 0,
+          up: i % 5 === 0,
           size: rng(i + 1) * (mobile ? 6 : 9) + (mobile ? 8 : 9),
           left: ((i + rng(i + 101)) / pCount) * 94 + 2,
           dur,
           delay: -(rng(i + 301) * dur),
-          alpha: (rng(i + 401) * 0.24 + 0.4).toFixed(2),
+          alpha: (rng(i + 401) * 0.22 + 0.34).toFixed(2),
         };
       }),
       hearts: Array.from({ length: hCount }, (_, i) => {

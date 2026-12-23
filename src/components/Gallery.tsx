@@ -415,9 +415,6 @@ export function Gallery({ lightboxOpen, coverOpen, onTab, onLightbox, onNotify }
               <ImageIcon className="h-5 w-5" />
             </div>
             <div>
-              <span className="mb-0.5 block text-[0.7rem] font-semibold uppercase tracking-[0.2em] text-[var(--gold)]">
-                Saved Memories
-              </span>
               <h3 className="mb-0.5 font-display text-[1.28rem] font-semibold text-[var(--ink)]">
                 Murdoch Welcome Party
               </h3>

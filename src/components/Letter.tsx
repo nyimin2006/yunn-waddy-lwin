@@ -90,7 +90,13 @@ export function Letter({ onTab }: { onTab: (t: Tab) => void }) {
             <div className="paper-inner">
               <article className="paper">
                 <Corners />
-                <div className="ink-line mb-6 text-center" style={inkDelay('1.05s')}>
+                <div className="relative z-[1]">
+                  <div className="ink-line mb-2 text-right" style={inkDelay('0.98s')}>
+                    <span className="inline-block rotate-[1.2deg] font-hand text-[1.12rem] text-[var(--muted)]">
+                      {letter.signDate}
+                    </span>
+                  </div>
+                  <div className="ink-line mb-6 text-center" style={inkDelay('1.05s')}>
                   <span
                     aria-hidden="true"
                     className="mb-2 block text-[0.72rem] tracking-[0.34em] text-[var(--gold)] opacity-80"
@@ -149,19 +155,35 @@ export function Letter({ onTab }: { onTab: (t: Tab) => void }) {
                   className="ink-line mt-7 border-t border-[var(--line)] pt-5 text-right"
                   style={inkDelay('1.90s')}
                 >
-                  <span className="mb-1 block text-[0.76rem] font-semibold uppercase tracking-[0.16em] text-[var(--muted)]">
+                  <span className="mb-1 block font-serif text-[0.82rem] italic tracking-[0.06em] text-[var(--muted)]">
                     {letter.signLabel}
                   </span>
-                  <div className="font-display text-[1.52rem] font-semibold text-[var(--blush)]">
-                    {letter.signName}
+                  <div className="inline-flex flex-col items-end">
+                    <div className="-rotate-[1.5deg] font-hand text-[2.25rem] font-semibold leading-none text-[var(--blush)] sm:text-[2.55rem]">
+                      {letter.signName}
+                    </div>
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 140 12"
+                      fill="none"
+                      className="-mt-0.5 h-3 w-[124px] text-[var(--rose-lt)] opacity-80"
+                    >
+                      <path
+                        d="M3 8.5C34 2.5 92 2.2 137 6.8"
+                        stroke="currentColor"
+                        strokeWidth="1.6"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                    <span className="mt-0.5 inline-block rotate-[1deg] font-hand text-[1.15rem] text-[var(--rose-lt)]">
+                      {letter.signDate}
+                    </span>
                   </div>
-                  <span className="mt-0.5 block font-serif text-[0.98rem] italic text-[var(--rose-lt)]">
-                    {letter.signDate}
-                  </span>
                 </div>
 
                 <div className="ink-line ps-box" style={inkDelay('2.04s')}>
-                  <strong>P.S. ♥</strong> {letter.psText}
+                  <strong className="font-hand text-[1.28rem]">P.S. ♥</strong> {letter.psText}
+                </div>
                 </div>
               </article>
             </div>

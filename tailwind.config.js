@@ -8,6 +8,7 @@ export default {
         serif: ['Cormorant Garamond', 'Georgia', 'serif'],
         sans: ['Plus Jakarta Sans', 'Noto Sans Myanmar', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
         myanmar: ['Noto Sans Myanmar', 'Plus Jakarta Sans', 'sans-serif'],
+        hand: ['Caveat', 'Cormorant Garamond', 'cursive'],
       },
     },
   },

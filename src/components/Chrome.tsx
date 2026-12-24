@@ -92,7 +92,7 @@ export function TopBar({
           Y · N
         </button>
 
-        <div className="flex items-center gap-3 sm:gap-6">
+        <div className="flex items-center gap-2.5 min-[380px]:gap-3.5 sm:gap-6">
           {navLinks.map((item) => {
             const on = tab === item.id;
             return (
@@ -101,7 +101,7 @@ export function TopBar({
                 type="button"
                 aria-current={on ? 'page' : undefined}
                 onClick={() => onTab(item.id)}
-                className={`whitespace-nowrap border-b-[1.5px] py-1 text-[0.76rem] font-semibold tracking-[0.02em] transition duration-200 sm:text-[0.88rem] ${
+                className={`whitespace-nowrap border-b-[1.5px] py-1 text-[0.74rem] min-[380px]:text-[0.84rem] font-semibold tracking-[0.02em] transition duration-200 sm:text-[0.94rem] ${
                   on
                     ? 'border-[var(--rose-lt)] text-[var(--ink)]'
                     : 'border-transparent text-[var(--muted)] hover:text-[var(--ink-2)]'

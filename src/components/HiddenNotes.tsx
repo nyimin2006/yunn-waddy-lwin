@@ -2,7 +2,7 @@ import { Fragment, forwardRef, useEffect, useImperativeHandle, useRef, useState 
 import type { CSSProperties } from 'react';
 import { ArrowRight, Check, Copy, Download, Heart } from 'lucide-react';
 import { notes, poem } from '../data';
-import { burstHearts, savePoemCard } from '../lib';
+import { burstHearts, SAVE_RETRY_MSG, savePoemCard } from '../lib';
 import type { Tab } from '../lib';
 import { Corners } from './Chrome';
 
@@ -110,7 +110,7 @@ export const HiddenNotes = forwardRef<HiddenNotesHandle, HiddenNotesProps>(funct
     try {
       const ok = await savePoemCard(poem);
       if (ok) onNotify('Saved poem card ♥');
-      else onNotify('Could not save poem card');
+      else onNotify(SAVE_RETRY_MSG);
     } finally {
       setSavingPoem(false);
     }

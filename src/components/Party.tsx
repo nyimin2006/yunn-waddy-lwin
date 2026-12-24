@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Download, ZoomIn } from 'lucide-react';
 import { partyCollage, partyPhotos, partyShots, partyVideo } from '../data';
-import { saveFile, saveFiles } from '../lib';
+import { SAVE_RETRY_MSG, saveFile, saveFiles } from '../lib';
 import type { Photo, Tab } from '../lib';
 import { Divider } from './Chrome';
 
@@ -81,7 +81,7 @@ function PhotoCard({
             e.stopPropagation();
             onOpen();
           }}
-          className="absolute bottom-2.5 right-2.5 flex h-[34px] w-[34px] items-center justify-center rounded-full border border-[var(--gold-line)] bg-[var(--glass)] text-[var(--ink)] backdrop-blur-md transition hover:scale-110 hover:bg-[var(--rose)] hover:text-white"
+          className="absolute right-2.5 top-2.5 flex h-[34px] w-[34px] items-center justify-center rounded-full border border-[var(--gold-line)] bg-[var(--glass)] text-[var(--ink)] backdrop-blur-md transition hover:scale-110 hover:bg-[var(--rose)] hover:text-white"
         >
           <ZoomIn className="h-4 w-4" />
         </button>
@@ -107,15 +107,15 @@ export function Party({ onTab, onLightbox, onNotify }: PartyProps) {
   }, []);
 
   async function save(url: string, filename: string, label: string) {
-    await saveFile(url, filename);
-    onNotify(`Saved ${label} ♥`);
+    const ok = await saveFile(url, filename);
+    onNotify(ok ? `Saved ${label} ♥` : SAVE_RETRY_MSG);
   }
 
   async function saveAll() {
     if (busy) return;
     setBusy(true);
     try {
-      await saveFiles(
+      const ok = await saveFiles(
         [
           { url: partyCollage.src, filename: partyCollage.downloadName },
           { url: partyVideo.src, filename: partyVideo.downloadName },
@@ -123,7 +123,7 @@ export function Party({ onTab, onLightbox, onNotify }: PartyProps) {
         ],
         240,
       );
-      onNotify('Saved all 6 party memories ♥');
+      onNotify(ok ? 'Saved all 6 party memories ♥' : SAVE_RETRY_MSG);
     } finally {
       setBusy(false);
     }

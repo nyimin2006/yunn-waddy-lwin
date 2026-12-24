@@ -186,4 +186,34 @@ describe('image navigation and zoom', () => {
     });
     expect(scrollCalls).toBe(0);
   });
+
+  it('Lightbox touch double-tap + synthetic dblclick stays zoomed at scale(2)', async () => {
+    const items: Photo[] = [{ src: 'a.jpg', downloadName: 'a.jpg', alt: 'Photo A' }];
+    await act(async () => {
+      root.render(
+        <Lightbox open items={items} index={0} onClose={() => {}} onIndex={() => {}} onNotify={() => {}} />,
+      );
+    });
+
+    const img = container.querySelector('img') as HTMLImageElement;
+    const stage = img.parentElement as HTMLDivElement;
+
+    const mkTouch = () =>
+      Object.assign(new dom.win.Event('touchstart', { bubbles: true, cancelable: true }), {
+        touches: [{ clientX: 100, clientY: 100 }],
+      });
+
+    await act(async () => {
+      stage.dispatchEvent(mkTouch() as unknown as Event);
+    });
+    await act(async () => {
+      stage.dispatchEvent(mkTouch() as unknown as Event);
+    });
+    expect(img.style.transform).toContain('scale(2)');
+
+    await act(async () => {
+      img.dispatchEvent(new dom.win.MouseEvent('dblclick', { bubbles: true }) as unknown as Event);
+    });
+    expect(img.style.transform).toContain('scale(2)');
+  });
 });

@@ -13,7 +13,10 @@ type LightboxProps = {
 };
 
 const arrowCls =
-  'pointer-events-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--rose-line)] bg-[rgba(124,27,51,0.9)] text-white shadow-[0_8px_22px_rgba(0,0,0,0.45)] transition hover:scale-110 hover:bg-[var(--rose)] active:scale-95 sm:h-11 sm:w-11';
+  'pointer-events-auto hidden h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--rose-line)] bg-[rgba(124,27,51,0.9)] text-white shadow-[0_8px_22px_rgba(0,0,0,0.45)] transition hover:scale-110 hover:bg-[var(--rose)] active:scale-95 sm:flex sm:h-11 sm:w-11';
+
+const mobArrowCls =
+  'flex h-8 w-8 items-center justify-center rounded-full border border-[var(--rose-line)] bg-[var(--soft)] text-[var(--blush)] transition hover:bg-[var(--tint-2)] active:scale-95 sm:hidden';
 
 function touchDist(t: React.TouchList) {
   return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
@@ -38,6 +41,7 @@ export function Lightbox({ open, items, index, onClose, onIndex, onNotify }: Lig
     null,
   );
   const lastTapRef = useRef(0);
+  const lastTouchZoomRef = useRef(0);
 
   const resetZoom = useCallback(() => {
     setScale(1);
@@ -130,12 +134,12 @@ export function Lightbox({ open, items, index, onClose, onIndex, onNotify }: Lig
         )}
 
         <div
-          className={`pointer-events-auto pop-in relative flex max-h-[90vh] min-w-0 flex-col items-center gap-3 rounded-2xl border border-[var(--rose-line)] bg-[var(--card)] p-2.5 shadow-[var(--shadow)] sm:gap-3.5 sm:p-3 ${
+          className={`pointer-events-auto pop-in relative flex max-h-[90vh] w-full max-w-[96vw] min-w-0 flex-col items-center gap-3 rounded-2xl border border-[var(--rose-line)] bg-[var(--card)] p-2 shadow-[var(--shadow)] sm:w-auto sm:gap-3.5 sm:p-3 ${
             zoomed ? 'touch-none' : 'touch-pan-y'
           } ${
             multi
-              ? 'max-w-[calc(100%-76px)] sm:max-w-[min(80vw,860px)]'
-              : 'max-w-[min(92vw,680px)]'
+              ? 'sm:max-w-[min(80vw,860px)]'
+              : 'sm:max-w-[min(92vw,680px)]'
           }`}
         >
           <button
@@ -161,6 +165,8 @@ export function Lightbox({ open, items, index, onClose, onIndex, onNotify }: Lig
               if (e.touches.length === 1) {
                 const now = Date.now();
                 if (now - lastTapRef.current < 280) {
+                  e.preventDefault();
+                  lastTouchZoomRef.current = now;
                   toggleZoom();
                   lastTapRef.current = 0;
                   touchX.current = null;
@@ -248,7 +254,10 @@ export function Lightbox({ open, items, index, onClose, onIndex, onNotify }: Lig
               src={item.previewSrc ?? item.src}
               alt={item.alt}
               draggable={false}
-              onDoubleClick={toggleZoom}
+              onDoubleClick={() => {
+                if (Date.now() - lastTouchZoomRef.current < 500) return;
+                toggleZoom();
+              }}
               style={{
                 transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${scale})`,
                 transformOrigin: 'center center',
@@ -263,9 +272,33 @@ export function Lightbox({ open, items, index, onClose, onIndex, onNotify }: Lig
 
           <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
             {multi && (
-              <span className="rounded-full border border-[var(--line)] bg-[var(--soft)] px-3 py-1 text-[0.76rem] font-semibold tracking-[0.06em] text-[var(--blush)]">
-                {idx + 1} / {items.length}
-              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    resetAndChange(idx - 1);
+                  }}
+                  aria-label="Previous photo"
+                  className={mobArrowCls}
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <span className="rounded-full border border-[var(--line)] bg-[var(--soft)] px-3 py-1 text-[0.76rem] font-semibold tracking-[0.06em] text-[var(--blush)]">
+                  {idx + 1} / {items.length}
+                </span>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    resetAndChange(idx + 1);
+                  }}
+                  aria-label="Next photo"
+                  className={mobArrowCls}
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
             )}
             <button
               type="button"
@@ -283,8 +316,8 @@ export function Lightbox({ open, items, index, onClose, onIndex, onNotify }: Lig
               type="button"
               onClick={async (e) => {
                 e.stopPropagation();
-                await saveFile(item.src, item.downloadName);
-                onNotify(`Saved ${item.downloadName} ♥`);
+                const ok = await saveFile(item.src, item.downloadName);
+                onNotify(ok ? `Saved ${item.downloadName} ♥` : "If it didn't save, please try again");
               }}
               className="rose-primary px-4 py-2 text-[0.82rem] sm:px-5 sm:text-[0.86rem]"
             >

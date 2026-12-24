@@ -108,19 +108,19 @@ export function Gallery({ lightboxOpen, coverOpen, onTab, onLightbox, onNotify }
   }
 
   async function saveOne(url: string, filename: string, label: string) {
-    await saveFile(url, filename);
-    onNotify(`Saved ${label} ♥`);
+    const ok = await saveFile(url, filename);
+    onNotify(ok ? `Saved ${label} ♥` : "If it didn't save, please try again");
   }
 
   async function saveAll() {
     if (busyAll) return;
     setBusyAll(true);
     try {
-      await saveFiles(
+      const ok = await saveFiles(
         editions.map((ed) => ({ url: ed.src, filename: ed.downloadName })),
         200,
       );
-      onNotify('Saved all 3 drawings ♥');
+      onNotify(ok ? 'Saved all 3 drawings ♥' : "If it didn't save, please try again");
     } finally {
       setBusyAll(false);
     }
@@ -256,7 +256,7 @@ export function Gallery({ lightboxOpen, coverOpen, onTab, onLightbox, onNotify }
                         e.stopPropagation();
                         onLightbox(galleryPhotos, selectedIdx);
                       }}
-                      className="absolute bottom-3 right-3 flex h-9 w-9 items-center justify-center rounded-full border border-[var(--gold-line)] bg-[var(--glass)] text-[var(--ink)] backdrop-blur-md transition hover:scale-110 hover:border-[var(--rose-lt)] hover:bg-[var(--rose)] hover:text-white"
+                      className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full border border-[var(--gold-line)] bg-[var(--glass)] text-[var(--ink)] backdrop-blur-md transition hover:scale-110 hover:border-[var(--rose-lt)] hover:bg-[var(--rose)] hover:text-white"
                     >
                       <ZoomIn className="h-4 w-4" />
                     </button>

@@ -164,4 +164,24 @@ describe('audio state transitions', () => {
     expect(loadCalls).toBe(1);
     expect(audio.paused).toBe(false);
   });
+
+  it('does not pause background audio when a muted video plays', async () => {
+    const ref = createRef<MusicBarHandle>();
+    await act(async () => {
+      root.render(<MusicBar ref={ref} onNotify={() => {}} waitForEnter />);
+    });
+
+    const audio = container.querySelector('audio') as HTMLAudioElement;
+    mockAudioElement(audio);
+    await act(async () => ref.current?.start());
+    expect(audio.paused).toBe(false);
+
+    const video = dom.win.document.createElement('video');
+    video.muted = true;
+    dom.win.document.body.appendChild(video);
+    await act(async () => {
+      video.dispatchEvent(new dom.win.Event('play', { bubbles: false }) as unknown as Event);
+    });
+    expect(audio.paused).toBe(false);
+  });
 });

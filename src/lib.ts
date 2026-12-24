@@ -66,24 +66,31 @@ function clickLink(href: string, name: string) {
   document.body.removeChild(a);
 }
 
-export async function saveFile(url: string, name: string) {
-  if (!url) return;
+export async function saveFile(url: string, name: string): Promise<boolean> {
+  if (!url) return false;
   try {
     const res = await fetch(url);
     if (!res.ok) throw new Error('bad status');
     const objUrl = URL.createObjectURL(await res.blob());
     clickLink(objUrl, name);
     setTimeout(() => URL.revokeObjectURL(objUrl), REVOKE_MS);
+    return true;
   } catch {
     clickLink(url, name);
+    return false;
   }
 }
 
-export async function saveFiles(items: Array<{ url: string; filename: string }>, gap = 200) {
+export async function saveFiles(
+  items: Array<{ url: string; filename: string }>,
+  gap = 200,
+): Promise<boolean> {
+  let allOk = true;
   for (const item of items) {
-    await saveFile(item.url, item.filename);
+    if (!(await saveFile(item.url, item.filename))) allOk = false;
     await new Promise((r) => setTimeout(r, gap));
   }
+  return allOk;
 }
 
 export async function saveScreenWallpaper(

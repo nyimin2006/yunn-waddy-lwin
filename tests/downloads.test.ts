@@ -50,7 +50,8 @@ describe('download functionality', () => {
     }) as typeof setTimeout;
 
     try {
-      await saveFile('assets/photo-yunn.jpg', 'yunn.jpg');
+      const ok = await saveFile('assets/photo-yunn.jpg', 'yunn.jpg');
+      expect(ok).toBe(true);
       expect(clicks).toEqual([{ href: 'blob:mock-url', download: 'yunn.jpg' }]);
       expect(revoked).toEqual([]);
       const revokeJob = scheduled.find((s) => s.ms === 15000);
@@ -75,7 +76,8 @@ describe('download functionality', () => {
 
     globalThis.fetch = (async () => new Response(null, { status: 404 })) as typeof fetch;
 
-    await saveFile('assets/photo-yunn.jpg', 'yunn.jpg');
+    const ok = await saveFile('assets/photo-yunn.jpg', 'yunn.jpg');
+    expect(ok).toBe(false);
     expect(clicks).toEqual([{ href: 'assets/photo-yunn.jpg', download: 'yunn.jpg' }]);
   });
 
@@ -91,13 +93,14 @@ describe('download functionality', () => {
     }) as typeof dom.win.document.createElement;
     globalThis.fetch = (async () => new Response(null, { status: 500 })) as typeof fetch;
 
-    await saveFiles(
+    const ok = await saveFiles(
       [
         { url: 'a.jpg', filename: 'a.jpg' },
         { url: 'b.jpg', filename: 'b.jpg' },
       ],
       1,
     );
+    expect(ok).toBe(false);
     expect(downloads).toEqual(['a.jpg', 'b.jpg']);
   });
 

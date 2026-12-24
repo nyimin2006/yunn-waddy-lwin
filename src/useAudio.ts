@@ -334,7 +334,7 @@ export function useBackgroundAudio({
 
   useEffect(() => {
     const onPlay = (e: Event) => {
-      if (!(e.target instanceof HTMLVideoElement)) return;
+      if (!(e.target instanceof HTMLVideoElement) || e.target.muted) return;
       if (audioRef.current && !audioRef.current.paused) {
         st.current.byVideo = true;
         pauseSong();

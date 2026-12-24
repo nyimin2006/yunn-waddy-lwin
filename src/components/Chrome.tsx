@@ -83,12 +83,12 @@ export function TopBar({
       aria-label="Main navigation"
       className="sticky top-0 z-40 border-b border-[var(--line)] bg-[var(--glass)] backdrop-blur-xl"
     >
-      <div className="mx-auto flex max-w-[980px] items-center justify-between gap-1.5 px-2.5 py-2.5 sm:gap-4 sm:px-6 sm:py-3.5">
+      <div className="mx-auto flex max-w-[980px] items-center justify-between gap-1 px-2 py-2.5 min-[380px]:gap-1.5 min-[380px]:px-2.5 sm:gap-4 sm:px-6 sm:py-3.5">
         <button
           type="button"
           onClick={() => onTab('drawings')}
           aria-label="Home"
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--rose-line)] bg-[var(--tint)] shadow-[0_0_16px_rgba(228,99,129,0.22)] transition duration-200 hover:scale-110 hover:bg-[var(--rose)] hover:text-white sm:h-9 sm:w-9"
+          className="hidden h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--rose-line)] bg-[var(--tint)] shadow-[0_0_16px_rgba(228,99,129,0.22)] transition duration-200 hover:scale-110 hover:bg-[var(--rose)] hover:text-white min-[360px]:flex sm:h-9 sm:w-9"
         >
           <Heart className="h-3.5 w-3.5 fill-current text-[var(--rose-lt)] transition-colors hover:text-white sm:h-4 sm:w-4" />
         </button>
@@ -102,7 +102,7 @@ export function TopBar({
                 type="button"
                 aria-current={on ? 'page' : undefined}
                 onClick={() => onTab(item.id)}
-                className={`whitespace-nowrap rounded-full px-2 py-1 text-[0.68rem] font-semibold tracking-[0.02em] transition duration-200 sm:px-4 sm:py-1.5 sm:text-[0.84rem] sm:tracking-[0.03em] ${
+                className={`whitespace-nowrap rounded-full px-1.5 py-1 text-[0.68rem] font-semibold tracking-[0.02em] transition duration-200 min-[380px]:px-2.5 min-[380px]:py-1.5 min-[380px]:text-[0.76rem] sm:px-4 sm:py-1.5 sm:text-[0.84rem] sm:tracking-[0.03em] ${
                   on
                     ? 'nav-active'
                     : 'text-[var(--ink-2)] hover:bg-[var(--tint)] hover:text-[var(--ink)]'
@@ -118,7 +118,7 @@ export function TopBar({
           type="button"
           onClick={onDateTap}
           aria-label="03.11.2026"
-          className="inline-flex shrink-0 cursor-pointer select-none items-center whitespace-nowrap rounded-full border border-[var(--gold-line)] bg-[var(--soft)] px-2 py-0.5 font-serif text-[0.7rem] font-medium italic tracking-[0.04em] text-[var(--gold)] transition hover:border-[var(--rose-line)] active:scale-95 sm:px-3.5 sm:py-1 sm:text-[0.94rem] sm:tracking-[0.06em]"
+          className="inline-flex shrink-0 cursor-pointer select-none items-center whitespace-nowrap rounded-full border border-[var(--gold-line)] bg-[var(--soft)] px-1.5 py-0.5 font-serif text-[0.66rem] font-medium italic tracking-[0.04em] text-[var(--gold)] transition hover:border-[var(--rose-line)] active:scale-95 min-[380px]:px-2 min-[380px]:text-[0.72rem] sm:px-3.5 sm:py-1 sm:text-[0.94rem] sm:tracking-[0.06em]"
         >
           03.11.2026
         </button>

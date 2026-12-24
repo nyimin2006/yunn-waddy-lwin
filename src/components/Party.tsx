@@ -108,15 +108,15 @@ export function Party({ onTab, onLightbox, onNotify }: PartyProps) {
   }, []);
 
   async function save(url: string, filename: string, label: string) {
-    await saveFile(url, filename);
-    onNotify(`Saved ${label} ♥`);
+    const ok = await saveFile(url, filename);
+    onNotify(ok ? `Saved ${label} ♥` : "If it didn't save, please try again");
   }
 
   async function saveAll() {
     if (busy) return;
     setBusy(true);
     try {
-      await saveFiles(
+      const ok = await saveFiles(
         [
           { url: partyCollage.src, filename: partyCollage.downloadName },
           { url: partyVideo.src, filename: partyVideo.downloadName },
@@ -124,7 +124,7 @@ export function Party({ onTab, onLightbox, onNotify }: PartyProps) {
         ],
         240,
       );
-      onNotify('Saved all 6 party memories ♥');
+      onNotify(ok ? 'Saved all 6 party memories ♥' : "If it didn't save, please try again");
     } finally {
       setBusy(false);
     }
@@ -164,6 +164,7 @@ export function Party({ onTab, onLightbox, onNotify }: PartyProps) {
           <div className="aspect-[3/2] w-full overflow-hidden rounded-[10px] border border-[var(--line)] bg-[var(--bg-2)]">
             <video
               controls
+              muted
               playsInline
               preload="metadata"
               poster={partyVideo.poster}

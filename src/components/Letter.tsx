@@ -12,6 +12,7 @@ function inkDelay(d: string): CSSProperties {
 
 export function Letter({ onTab }: { onTab: (t: Tab) => void }) {
   const [open, setOpen] = useState(false);
+  const [sigFailed, setSigFailed] = useState(false);
   const sealRef = useRef<HTMLDivElement | null>(null);
 
   function openLetter() {
@@ -159,22 +160,38 @@ export function Letter({ onTab }: { onTab: (t: Tab) => void }) {
                     {letter.signLabel}
                   </span>
                   <div className="inline-flex flex-col items-end">
-                    <div className="-rotate-[1.5deg] font-hand text-[2.25rem] font-semibold leading-none text-[var(--blush)] sm:text-[2.55rem]">
-                      {letter.signName}
-                    </div>
-                    <svg
-                      aria-hidden="true"
-                      viewBox="0 0 140 12"
-                      fill="none"
-                      className="-mt-0.5 h-3 w-[124px] text-[var(--rose-lt)] opacity-80"
-                    >
-                      <path
-                        d="M3 8.5C34 2.5 92 2.2 137 6.8"
-                        stroke="currentColor"
-                        strokeWidth="1.6"
-                        strokeLinecap="round"
-                      />
-                    </svg>
+                    {!sigFailed ? (
+                      <>
+                        <img
+                          src={letter.signatureSrc}
+                          alt={`${letter.signName} signature`}
+                          onError={() => setSigFailed(true)}
+                          className="sig-img -rotate-[1.5deg]"
+                        />
+                        <span className="mt-1 font-serif text-[0.98rem] italic text-[var(--blush)]">
+                          {letter.signName}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <div className="-rotate-[1.5deg] font-hand text-[2.25rem] font-semibold leading-none text-[var(--blush)] sm:text-[2.55rem]">
+                          {letter.signName}
+                        </div>
+                        <svg
+                          aria-hidden="true"
+                          viewBox="0 0 140 12"
+                          fill="none"
+                          className="-mt-0.5 h-3 w-[124px] text-[var(--rose-lt)] opacity-80"
+                        >
+                          <path
+                            d="M3 8.5C34 2.5 92 2.2 137 6.8"
+                            stroke="currentColor"
+                            strokeWidth="1.6"
+                            strokeLinecap="round"
+                          />
+                        </svg>
+                      </>
+                    )}
                     <span className="mt-0.5 inline-block rotate-[1deg] font-hand text-[1.15rem] text-[var(--rose-lt)]">
                       {letter.signDate}
                     </span>

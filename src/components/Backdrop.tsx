@@ -7,11 +7,10 @@ function rng(n: number) {
 }
 
 export function Backdrop() {
-  const { petals, hearts, sparks } = useMemo(() => {
+  const { petals, hearts } = useMemo(() => {
     const mobile = typeof window !== 'undefined' && window.innerWidth <= 640;
-    const pCount = mobile ? 28 : 48;
-    const hCount = mobile ? 24 : 40;
-    const sCount = mobile ? 8 : 14;
+    const pCount = mobile ? 24 : 42;
+    const hCount = mobile ? 14 : 24;
 
     return {
       petals: Array.from({ length: pCount }, (_, i) => {
@@ -28,85 +27,55 @@ export function Backdrop() {
         };
       }),
       hearts: Array.from({ length: hCount }, (_, i) => {
-        const dur = rng(i + 701) * 7 + 10;
+        const dur = rng(i + 701) * 8 + 11;
         return {
           id: i,
           up: i % 2 === 1,
-          size: rng(i + 501) * (mobile ? 7 : 10) + (mobile ? 10 : 11),
+          size: rng(i + 501) * (mobile ? 6 : 8) + (mobile ? 9 : 10),
           left: ((i + rng(i + 601)) / hCount) * 94 + 2,
           dur,
           delay: -(rng(i + 801) * dur),
-          alpha: (rng(i + 901) * 0.26 + 0.42).toFixed(2),
-        };
-      }),
-      sparks: Array.from({ length: sCount }, (_, i) => {
-        const dur = rng(i + 1301) * 6 + 6;
-        return {
-          id: i,
-          size: rng(i + 1001) * 2.8 + 2,
-          left: ((i + rng(i + 1101)) / sCount) * 94 + 2,
-          top: rng(i + 1201) * 92 + 4,
-          dur,
-          delay: -(rng(i + 1401) * dur),
+          alpha: (rng(i + 901) * 0.18 + 0.24).toFixed(2),
         };
       }),
     };
   }, []);
 
   return (
-    <>
-      <div className="sparks-layer" aria-hidden="true">
-        {sparks.map((s) => (
-          <div
-            key={s.id}
-            className="spark"
-            style={{
-              width: `${s.size}px`,
-              height: `${s.size}px`,
-              left: `${s.left}%`,
-              top: `${s.top}%`,
-              animationDuration: `${s.dur}s`,
-              animationDelay: `${s.delay}s`,
-            }}
-          />
-        ))}
-      </div>
-
-      <div className="petals-layer" aria-hidden="true">
-        {petals.map((p) => (
-          <div
-            key={`p-${p.id}`}
-            className={`petal ${p.alt ? 'petal-alt' : ''} ${p.up ? 'petal-up' : ''}`}
-            style={
-              {
-                width: `${p.size}px`,
-                height: `${p.size * 1.24}px`,
-                left: `${p.left}%`,
-                animationDuration: `${p.dur}s`,
-                animationDelay: `${p.delay}s`,
-                '--petal-alpha': p.alpha,
-              } as CSSProperties
-            }
-          />
-        ))}
-        {hearts.map((h) => (
-          <div
-            key={`h-${h.id}`}
-            className={`heart-float ${h.up ? 'heart-up' : ''}`}
-            style={
-              {
-                fontSize: `${h.size}px`,
-                left: `${h.left}%`,
-                animationDuration: `${h.dur}s`,
-                animationDelay: `${h.delay}s`,
-                '--heart-alpha': h.alpha,
-              } as CSSProperties
-            }
-          >
-            ♥
-          </div>
-        ))}
-      </div>
-    </>
+    <div className="petals-layer" aria-hidden="true">
+      {petals.map((p) => (
+        <div
+          key={`p-${p.id}`}
+          className={`petal ${p.alt ? 'petal-alt' : ''} ${p.up ? 'petal-up' : ''}`}
+          style={
+            {
+              width: `${p.size}px`,
+              height: `${p.size * 1.24}px`,
+              left: `${p.left}%`,
+              animationDuration: `${p.dur}s`,
+              animationDelay: `${p.delay}s`,
+              '--petal-alpha': p.alpha,
+            } as CSSProperties
+          }
+        />
+      ))}
+      {hearts.map((h) => (
+        <div
+          key={`h-${h.id}`}
+          className={`heart-float ${h.up ? 'heart-up' : ''}`}
+          style={
+            {
+              fontSize: `${h.size}px`,
+              left: `${h.left}%`,
+              animationDuration: `${h.dur}s`,
+              animationDelay: `${h.delay}s`,
+              '--heart-alpha': h.alpha,
+            } as CSSProperties
+          }
+        >
+          ♥
+        </div>
+      ))}
+    </div>
   );
 }

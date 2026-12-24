@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Heart, Music } from 'lucide-react';
+import { Music } from 'lucide-react';
 import { track } from '../data';
 import { burstHearts, trapDialogTab } from '../lib';
-import { Corners } from './Chrome';
 
 export function IntroCard({ onEnter }: { onEnter: (withMusic: boolean) => void }) {
   const [leaving, setLeaving] = useState(false);
@@ -42,18 +41,10 @@ export function IntroCard({ onEnter }: { onEnter: (withMusic: boolean) => void }
       aria-label="For Nyi Ma Ngal Yunn Waddy Lwin"
       className={`cover-bg ${leaving ? 'is-leaving' : ''}`}
     >
-      <div className="cover-box relative mx-auto w-full max-w-[460px] px-6 py-10 text-center sm:px-9 sm:py-12">
-        <Corners />
-
-        <div className="relative mb-5 inline-flex h-14 w-14 items-center justify-center rounded-full border border-[var(--gold-line)] bg-[radial-gradient(circle,var(--tint-2)_0%,var(--tint)_60%,transparent_88%)] text-[var(--rose-lt)] shadow-[0_0_26px_rgba(228,99,129,0.28)]">
-          <Heart className="h-[22px] w-[22px] fill-current" />
-        </div>
-
-        <div className="mb-3 flex justify-center">
-          <p className="eyebrow text-[0.72rem] font-semibold uppercase tracking-[0.24em]">
-            03.11.2026
-          </p>
-        </div>
+      <div className="cover-box relative mx-auto w-full max-w-[440px] px-7 py-10 text-center sm:px-10 sm:py-12">
+        <p className="mb-3 font-serif text-[0.95rem] italic tracking-[0.06em] text-[var(--gold)]">
+          03.11.2026
+        </p>
 
         <h2 className="hero-title mb-3.5 font-display text-[clamp(2rem,5.2vw,2.75rem)] font-semibold leading-[1.1] tracking-[-0.02em]">
           For Nyi Ma Ngal
@@ -68,10 +59,9 @@ export function IntroCard({ onEnter }: { onEnter: (withMusic: boolean) => void }
           ref={btnRef}
           type="button"
           onClick={(e) => enter(true, e)}
-          className="rose-btn sheen mx-auto inline-flex items-center justify-center gap-2.5 rounded-full px-7 py-3 text-[0.92rem] font-semibold tracking-[0.02em] transition duration-200 hover:-translate-y-0.5 active:scale-95"
+          className="rose-primary mx-auto px-7 py-3 text-[0.92rem] tracking-[0.02em]"
         >
-          <Heart className="h-4 w-4 fill-current text-[var(--rose-lt)]" />
-          <span>Tap to Enter</span>
+          Tap to Enter
         </button>
 
         <div className="mt-4 flex items-center justify-center gap-1.5 text-[0.76rem] text-[var(--muted)]">

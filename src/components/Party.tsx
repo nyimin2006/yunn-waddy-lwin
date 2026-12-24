@@ -11,8 +11,7 @@ type PartyProps = {
   onNotify: (msg: string) => void;
 };
 
-const dlBtnCls =
-  'rose-primary gap-1.5 px-4 py-2 text-[0.8rem] shadow-[0_8px_18px_rgba(124,27,51,0.28)] hover:-translate-y-0.5';
+const dlBtnCls = 'rose-outline gap-1.5 px-3.5 py-1.5 text-[0.78rem]';
 
 function FadeImg({ src, alt, className = '' }: { src: string; alt: string; className?: string }) {
   const [ready, setReady] = useState(false);
@@ -61,8 +60,8 @@ function PhotoCard({
   onSave: () => void;
 }) {
   return (
-    <article className="photo-box p-2.5 pb-3 transition duration-300 hover:-translate-y-1 hover:border-[var(--rose-line)] sm:p-3">
-      <div className="group relative aspect-[3/2] w-full overflow-hidden rounded-[10px] border border-[var(--line)] bg-[var(--bg-2)]">
+    <article className="photo-box p-2 sm:p-2.5">
+      <div className="group relative aspect-[3/2] w-full overflow-hidden rounded-[8px] border border-[var(--line)] bg-[var(--bg-2)]">
         <button
           type="button"
           onClick={onOpen}
@@ -133,11 +132,9 @@ export function Party({ onTab, onLightbox, onNotify }: PartyProps) {
   return (
     <>
       <section className="relative mx-auto max-w-[660px] text-center">
-        <div className="mb-3 flex justify-center">
-          <p className="eyebrow text-[0.72rem] font-semibold uppercase tracking-[0.24em]">
-            Murdoch University · 2026
-          </p>
-        </div>
+        <p className="mb-2 font-serif text-[1rem] italic tracking-[0.04em] text-[var(--gold)]">
+          Murdoch University · 2026
+        </p>
         <h1 className="hero-title mb-3.5 font-display text-[clamp(2.35rem,5.2vw,3.85rem)] font-semibold leading-[1.06] tracking-[-0.02em] text-[var(--ink)]">
           Murdoch Welcome Party
         </h1>
@@ -160,8 +157,8 @@ export function Party({ onTab, onLightbox, onNotify }: PartyProps) {
           onSave={() => save(partyCollage.src, partyCollage.downloadName, 'party collage')}
         />
 
-        <article className="photo-box p-2.5 pb-3 transition duration-300 hover:-translate-y-1 hover:border-[var(--rose-line)] sm:p-3">
-          <div className="aspect-[3/2] w-full overflow-hidden rounded-[10px] border border-[var(--line)] bg-[var(--bg-2)]">
+        <article className="photo-box p-2 sm:p-2.5">
+          <div className="aspect-[3/2] w-full overflow-hidden rounded-[8px] border border-[var(--line)] bg-[var(--bg-2)]">
             <video
               controls
               playsInline
@@ -192,9 +189,6 @@ export function Party({ onTab, onLightbox, onNotify }: PartyProps) {
       <section aria-label="Single Photo Booth Frames" className="mb-12">
         <div className="mb-6 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <span className="mb-1 block text-[0.72rem] font-semibold uppercase tracking-[0.22em] text-[var(--blush)]">
-              Photo Booth
-            </span>
             <h2 className="font-display text-[clamp(1.5rem,2.8vw,2.1rem)] font-semibold text-[var(--ink)]">
               Single Shots
             </h2>

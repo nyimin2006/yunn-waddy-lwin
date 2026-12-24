@@ -261,9 +261,9 @@ export function Lightbox({ open, items, index, onClose, onIndex, onNotify }: Lig
             />
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+          <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
             {multi && (
-              <span className="rounded-full border border-[var(--line)] bg-[var(--soft)] px-3 py-1 text-[0.76rem] font-semibold tracking-[0.06em] text-[var(--blush)]">
+              <span className="px-2 py-1 text-[0.76rem] font-medium tracking-[0.06em] text-[var(--muted)]">
                 {idx + 1} / {items.length}
               </span>
             )}
@@ -274,7 +274,7 @@ export function Lightbox({ open, items, index, onClose, onIndex, onNotify }: Lig
                 toggleZoom();
               }}
               aria-label={zoomed ? 'Zoom out' : 'Zoom in'}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--rose-line)] bg-[var(--soft)] px-3.5 py-2 text-[0.8rem] font-semibold text-[var(--blush)] transition hover:bg-[var(--tint-2)] sm:text-[0.84rem]"
+              className="rose-outline px-3.5 py-2 text-[0.8rem] sm:text-[0.84rem]"
             >
               {zoomed ? <ZoomOut className="h-3.5 w-3.5" /> : <ZoomIn className="h-3.5 w-3.5" />}
               <span>{zoomed ? '1x' : '2x'}</span>

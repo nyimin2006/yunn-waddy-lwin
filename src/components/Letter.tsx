@@ -27,11 +27,9 @@ export function Letter({ onTab }: { onTab: (t: Tab) => void }) {
   return (
     <div className="mx-auto flex max-w-[780px] flex-col items-center">
       <header className="relative mb-6 text-center sm:mb-7">
-        <div className="mb-3 flex justify-center">
-          <p className="eyebrow text-[0.72rem] font-semibold uppercase tracking-[0.24em]">
-            For Yunn Waddy Lwin
-          </p>
-        </div>
+        <p className="mb-2 font-serif text-[1.02rem] italic tracking-[0.04em] text-[var(--gold)]">
+          For Yunn Waddy Lwin
+        </p>
         <h1 className="hero-title mb-4 font-display text-[clamp(2.35rem,5.2vw,3.85rem)] font-semibold leading-[1.06] tracking-[-0.02em] text-[var(--ink)] sm:mb-5">
           Good luck in your new journey
         </h1>
@@ -42,10 +40,9 @@ export function Letter({ onTab }: { onTab: (t: Tab) => void }) {
               <button
                 type="button"
                 onClick={openLetter}
-                className="rose-btn sheen inline-flex items-center gap-2 rounded-full px-6 py-2 font-serif text-[1.12rem] italic transition hover:scale-105"
+                className="rose-btn inline-flex items-center gap-2 rounded-lg px-6 py-2 font-serif text-[1.12rem] italic"
               >
-                <Heart className="h-4 w-4 fill-current text-[var(--rose-lt)]" />
-                <span>Tap the envelope to open</span>
+                Tap the envelope to open
               </button>
             </div>
           </div>
@@ -133,7 +130,7 @@ export function Letter({ onTab }: { onTab: (t: Tab) => void }) {
                   </p>
 
                   <div
-                    className="ink-line rounded-xl border border-dashed border-[var(--rose-line)] bg-[var(--tint)] px-3.5 py-4 text-center"
+                    className="ink-line rounded-lg border border-[var(--rose-line)] bg-[var(--tint)] px-3.5 py-4 text-center"
                     style={inkDelay('1.76s')}
                   >
                     <p className="mb-1 font-myanmar text-[1.06rem] font-semibold text-[var(--blush)]">
@@ -174,24 +171,24 @@ export function Letter({ onTab }: { onTab: (t: Tab) => void }) {
       <div inert={!open} className={`acts-fold w-full ${open ? 'is-open' : ''}`}>
         <div className="min-h-0 overflow-hidden">
           <div className="mb-12 flex flex-wrap items-center justify-center gap-3.5 pt-1">
-            <button
-              type="button"
-              onClick={() => {
-                setOpen(false);
-                requestAnimationFrame(() => sealRef.current?.focus());
-              }}
-              className="inline-flex items-center gap-2 rounded-full border border-[var(--rose-line)] bg-[var(--soft)] px-5 py-2.5 text-[0.86rem] font-semibold text-[var(--ink-2)] transition hover:bg-[var(--tint-2)] hover:text-[var(--ink)]"
-            >
-              Close Envelope
-            </button>
-            <button
-              type="button"
-              onClick={() => onTab('drawings')}
-              className="inline-flex items-center gap-2 rounded-full border border-[var(--gold-line)] bg-gradient-to-br from-[var(--rose)] to-[var(--rose-dark)] px-5 py-2.5 text-[0.86rem] font-semibold text-[#fff6f8] transition hover:brightness-110"
-            >
-              <span>View Drawings Gallery</span>
-              <ArrowRight className="h-4 w-4" />
-            </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  requestAnimationFrame(() => sealRef.current?.focus());
+                }}
+                className="rose-outline px-5 py-2.5 text-[0.86rem]"
+              >
+                Close Envelope
+              </button>
+              <button
+                type="button"
+                onClick={() => onTab('drawings')}
+                className="rose-primary px-5 py-2.5 text-[0.86rem]"
+              >
+                <span>View Drawings Gallery</span>
+                <ArrowRight className="h-4 w-4" />
+              </button>
           </div>
         </div>
       </div>

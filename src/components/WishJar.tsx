@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react';
+import { Heart } from 'lucide-react';
 import { wishes } from '../data';
 import { burstHearts } from '../lib';
+import { Corners } from './Chrome';
 
 function shuffleWishes(avoidIdx?: number) {
   const arr = wishes.map((_, i) => i);
@@ -35,6 +37,7 @@ export function WishJar() {
   return (
     <section aria-label="Wishes for Australia">
       <div className="wish-box px-5 py-8 text-center sm:px-9 sm:py-10">
+        <Corners />
         <h3 className="mb-4 font-display text-[clamp(1.65rem,3vw,2.2rem)] font-semibold text-[var(--ink)]">
           Wishes for Australia
         </h3>
@@ -45,9 +48,9 @@ export function WishJar() {
           </p>
         ) : (
           <div key={shown?.draws} className="wish-in mx-auto mb-6 max-w-[540px]">
-            <p className="mb-2 font-serif text-[0.95rem] italic text-[var(--gold)]">
+            <span className="mb-3 inline-block rounded-full border border-[var(--gold-line)] bg-[var(--tint)] px-3 py-0.5 text-[0.72rem] font-semibold uppercase tracking-[0.14em] text-[var(--gold)]">
               {current.tag}
-            </p>
+            </span>
             <p className="font-serif text-[clamp(1.1rem,2vw,1.32rem)] italic leading-[1.65] text-[var(--ink-hi)]">
               &ldquo;{current.text}&rdquo;
             </p>
@@ -60,9 +63,10 @@ export function WishJar() {
         <button
           type="button"
           onClick={drawWish}
-          className="rose-btn inline-flex items-center gap-2 rounded-lg px-6 py-2.5 text-[0.86rem] font-semibold tracking-[0.02em]"
+          className="rose-btn sheen inline-flex items-center gap-2 rounded-full px-6 py-2.5 text-[0.86rem] font-semibold tracking-[0.02em] transition duration-200 hover:-translate-y-0.5 active:scale-95"
         >
-          {current ? 'Draw Another Wish' : 'Draw a Wish'}
+          <Heart className="h-4 w-4 fill-current text-[var(--rose-lt)]" />
+          <span>{current ? 'Draw Another Wish' : 'Draw a Wish'}</span>
         </button>
       </div>
     </section>

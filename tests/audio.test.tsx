@@ -71,7 +71,7 @@ describe('audio state transitions', () => {
     expect(audio.paused).toBe(false);
   });
 
-  it('keeps music playing when silent party video plays', async () => {
+  it('ducks audio when video plays and resumes on video-unmount', async () => {
     const ref = createRef<MusicBarHandle>();
     await act(async () => {
       root.render(<MusicBar ref={ref} onNotify={() => {}} waitForEnter />);
@@ -86,6 +86,11 @@ describe('audio state transitions', () => {
     dom.win.document.body.appendChild(video);
     await act(async () => {
       video.dispatchEvent(new dom.win.Event('play', { bubbles: false }) as unknown as Event);
+    });
+    expect(audio.paused).toBe(true);
+
+    await act(async () => {
+      dom.win.window.dispatchEvent(new dom.win.Event('video-unmount') as unknown as Event);
     });
     expect(audio.paused).toBe(false);
   });

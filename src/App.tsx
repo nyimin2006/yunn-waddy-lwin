@@ -13,7 +13,7 @@ import { applyTheme, burstHearts, hasStoredTheme, readTheme, storeTheme } from '
 import type { Photo, Tab, Theme } from './lib';
 
 const fabCls =
-  'fixed right-3.5 z-[60] flex h-10 items-center justify-center border border-[var(--rose-line)] bg-[var(--glass)] text-[var(--blush)] shadow-md backdrop-blur-md transition duration-200 hover:bg-[var(--rose)] hover:text-[#fff6f8] sm:right-5';
+  'fixed right-3.5 z-[60] flex h-10 items-center justify-center rounded-full border border-[var(--rose-line)] bg-[var(--glass)] text-[var(--blush)] shadow-[0_10px_24px_rgba(0,0,0,0.28)] backdrop-blur-md transition duration-200 hover:-translate-y-0.5 hover:bg-[var(--rose)] hover:text-[#fff6f8] sm:right-5';
 
 function tabFromHash(h: string): Tab {
   if (h === '#murdoch') return 'murdoch';
@@ -202,7 +202,7 @@ export function App() {
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
             aria-label="Scroll to top"
-            className={`${fabCls} bottom-[62px] w-10 rounded-full sm:bottom-16`}
+            className={`${fabCls} bottom-[62px] w-10 sm:bottom-16`}
           >
             <ArrowUp className="h-4 w-4" />
           </button>
@@ -218,7 +218,7 @@ export function App() {
           }}
           aria-pressed={light}
           aria-label={light ? 'Switch to dark theme' : 'Switch to light theme'}
-          className={`${fabCls} bottom-3.5 w-10 gap-1.5 rounded-full p-0 text-[0.82rem] font-semibold tracking-[0.03em] sm:bottom-5 sm:h-auto sm:w-auto sm:rounded-lg sm:px-3.5 sm:py-2`}
+          className={`${fabCls} bottom-3.5 w-10 gap-1.5 p-0 text-[0.82rem] font-semibold tracking-[0.03em] sm:bottom-5 sm:h-auto sm:w-auto sm:px-3.5 sm:py-2`}
         >
           {light ? <Moon className="h-4 w-4 sm:h-3.5 sm:w-3.5" /> : <Sun className="h-4 w-4 sm:h-3.5 sm:w-3.5" />}
           <span className="hidden sm:inline">{light ? 'Dark' : 'Light'}</span>
@@ -239,7 +239,7 @@ export function App() {
       <div
         role="status"
         aria-live="polite"
-        className={`pointer-events-none fixed bottom-16 left-1/2 z-[70] max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-lg border border-[var(--rose-line)] bg-[var(--glass)] px-5 py-2 text-center text-[0.8rem] font-semibold tracking-[0.02em] text-[var(--ink-hi)] shadow-md backdrop-blur-md sm:bottom-6 sm:whitespace-nowrap sm:text-[0.84rem] ${
+        className={`pointer-events-none fixed bottom-16 left-1/2 z-[70] max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-full border border-[var(--rose-line)] bg-[var(--glass)] px-5 py-2 text-center text-[0.8rem] font-semibold tracking-[0.02em] text-[var(--ink-hi)] shadow-[0_12px_30px_rgba(0,0,0,0.34)] backdrop-blur-md sm:bottom-6 sm:whitespace-nowrap sm:text-[0.84rem] ${
           toast ? 'toast-in opacity-100' : 'opacity-0'
         }`}
       >

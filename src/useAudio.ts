@@ -21,6 +21,7 @@ export function useBackgroundAudio({
   const notifyRef = useRef(onNotify);
   const st = useRef({
     userPaused: false,
+    byVideo: false,
     byBg: false,
     missing: false,
     fadingOut: false,
@@ -229,7 +230,7 @@ export function useBackgroundAudio({
 
   const resumeFromBackground = useCallback(() => {
     const s = st.current;
-    if (s.byBg && !s.userPaused && !s.missing && !document.hidden) {
+    if (s.byBg && !s.userPaused && !s.byVideo && !s.missing && !document.hidden) {
       s.byBg = false;
       void playSong(false, false).then((ok) => {
         if (!ok && !s.userPaused) setPromptTap(true);
@@ -240,6 +241,7 @@ export function useBackgroundAudio({
   const start = useCallback(() => {
     const s = st.current;
     s.userPaused = false;
+    s.byVideo = false;
     s.byBg = false;
     s.gestureStart = true;
     setPromptTap(false);
@@ -255,6 +257,7 @@ export function useBackgroundAudio({
   const mute = useCallback(() => {
     const s = st.current;
     s.userPaused = true;
+    s.byVideo = false;
     s.byBg = false;
     setPromptTap(false);
     pauseSong();
@@ -330,6 +333,37 @@ export function useBackgroundAudio({
   }, [waitForEnter, promptTap, playSong]);
 
   useEffect(() => {
+    const onPlay = (e: Event) => {
+      if (!(e.target instanceof HTMLVideoElement)) return;
+      if (audioRef.current && !audioRef.current.paused) {
+        st.current.byVideo = true;
+        pauseSong();
+      }
+    };
+    const onStop = (e: Event) => {
+      if (e.type !== 'video-unmount' && !(e.target instanceof HTMLVideoElement)) return;
+      if (st.current.byVideo && !st.current.userPaused) {
+        st.current.byVideo = false;
+        if (document.hidden || document.visibilityState !== 'visible') {
+          st.current.byBg = true;
+          return;
+        }
+        void playSong(false, true);
+      }
+    };
+    document.addEventListener('play', onPlay, true);
+    document.addEventListener('pause', onStop, true);
+    document.addEventListener('ended', onStop, true);
+    window.addEventListener('video-unmount', onStop);
+    return () => {
+      document.removeEventListener('play', onPlay, true);
+      document.removeEventListener('pause', onStop, true);
+      document.removeEventListener('ended', onStop, true);
+      window.removeEventListener('video-unmount', onStop);
+    };
+  }, [pauseSong, playSong]);
+
+  useEffect(() => {
     const onVis = () => {
       if (document.hidden || document.visibilityState !== 'visible') {
         pauseForBackground();
@@ -361,6 +395,7 @@ export function useBackgroundAudio({
   async function toggle(e: React.MouseEvent<HTMLButtonElement>) {
     e.stopPropagation();
     const s = st.current;
+    s.byVideo = false;
     s.byBg = false;
     if (playing) {
       s.userPaused = true;

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Heart } from 'lucide-react';
 import { letter, siteLink } from '../data';
 import { burstHearts } from '../lib';
 import type { Tab } from '../lib';
@@ -87,12 +88,12 @@ export function TopBar({
           type="button"
           onClick={() => onTab('drawings')}
           aria-label="Home"
-          className="flex h-8 shrink-0 items-center justify-center px-1 font-display text-[1.05rem] italic font-semibold tracking-[0.04em] text-[var(--gold)] transition hover:text-[var(--ink)] sm:text-[1.15rem]"
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--rose-line)] bg-[var(--tint)] shadow-[0_0_16px_rgba(228,99,129,0.22)] transition duration-200 hover:scale-110 hover:bg-[var(--rose)] hover:text-white sm:h-9 sm:w-9"
         >
-          Y · N
+          <Heart className="h-3.5 w-3.5 fill-current text-[var(--rose-lt)] transition-colors hover:text-white sm:h-4 sm:w-4" />
         </button>
 
-        <div className="flex items-center gap-2.5 min-[380px]:gap-3.5 sm:gap-6">
+        <div className="nav-dock flex items-center gap-0.5 rounded-full p-0.5 sm:gap-1.5 sm:p-1">
           {navLinks.map((item) => {
             const on = tab === item.id;
             return (
@@ -101,10 +102,10 @@ export function TopBar({
                 type="button"
                 aria-current={on ? 'page' : undefined}
                 onClick={() => onTab(item.id)}
-                className={`whitespace-nowrap border-b-[1.5px] py-1 text-[0.74rem] min-[380px]:text-[0.84rem] font-semibold tracking-[0.02em] transition duration-200 sm:text-[0.94rem] ${
+                className={`whitespace-nowrap rounded-full px-2 py-1 text-[0.68rem] font-semibold tracking-[0.02em] transition duration-200 sm:px-4 sm:py-1.5 sm:text-[0.84rem] sm:tracking-[0.03em] ${
                   on
-                    ? 'border-[var(--rose-lt)] text-[var(--ink)]'
-                    : 'border-transparent text-[var(--muted)] hover:text-[var(--ink-2)]'
+                    ? 'nav-active'
+                    : 'text-[var(--ink-2)] hover:bg-[var(--tint)] hover:text-[var(--ink)]'
                 }`}
               >
                 {item.label}
@@ -117,7 +118,7 @@ export function TopBar({
           type="button"
           onClick={onDateTap}
           aria-label="03.11.2026"
-          className="inline-flex shrink-0 cursor-pointer select-none items-center whitespace-nowrap px-1 py-0.5 font-serif text-[0.78rem] font-medium italic tracking-[0.04em] text-[var(--muted)] transition hover:text-[var(--gold)] active:scale-95 sm:text-[0.94rem]"
+          className="inline-flex shrink-0 cursor-pointer select-none items-center whitespace-nowrap rounded-full border border-[var(--gold-line)] bg-[var(--soft)] px-2 py-0.5 font-serif text-[0.7rem] font-medium italic tracking-[0.04em] text-[var(--gold)] transition hover:border-[var(--rose-line)] active:scale-95 sm:px-3.5 sm:py-1 sm:text-[0.94rem] sm:tracking-[0.06em]"
         >
           03.11.2026
         </button>
@@ -125,7 +126,7 @@ export function TopBar({
 
       <div
         aria-hidden="true"
-        className="pointer-events-none h-[1px] bg-[var(--rose-lt)] transition-[width] duration-150 ease-out"
+        className="pointer-events-none h-[1.5px] bg-[linear-gradient(90deg,var(--rose-dark),var(--rose-lt),var(--gold))] transition-[width] duration-150 ease-out"
         style={{ width: `${pct}%` }}
       />
     </nav>
@@ -133,7 +134,23 @@ export function TopBar({
 }
 
 export function Divider() {
-  return <div className="divider" aria-hidden="true" />;
+  return (
+    <div className="divider" aria-hidden="true">
+      <svg width="44" height="18" viewBox="0 0 48 20" fill="none">
+        <path
+          d="M2 10c6 0 9-5 14-4 2.5.5 3.5 2.5 5 4-1.5 1.5-2.5 3.5-5 4-5 1-8-4-14-4Zm44 0c-6 0-9-5-14-4-2.5.5-3.5 2.5-5 4 1.5 1.5 2.5 3.5 5 4 5 1 8-4 14-4Z"
+          stroke="currentColor"
+          strokeWidth="1.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M24 15.2c-.3 0-.6-.1-.8-.3C20.4 12.4 18.5 10.6 18.5 8.4a3 3 0 0 1 5.5-1.7A3 3 0 0 1 29.5 8.4c0 2.2-1.9 4-4.7 6.5-.2.2-.5.3-.8.3Z"
+          fill="currentColor"
+        />
+      </svg>
+    </div>
+  );
 }
 
 export function Corners() {
@@ -151,7 +168,7 @@ export function PageFooter() {
     <footer className="relative pt-8 text-center text-[0.86rem] text-[var(--muted)]">
       <div
         aria-hidden="true"
-        className="mx-auto mb-7 h-[1px] w-full max-w-[240px] bg-[var(--line)]"
+        className="mx-auto mb-7 h-[1px] w-full max-w-[440px] bg-[linear-gradient(90deg,transparent,var(--gold-line),transparent)]"
       />
       <p className="find-me">
         If we ever lose connection, you may always find me here, as long as you have this website:{' '}

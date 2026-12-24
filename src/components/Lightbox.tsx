@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Download, X, ZoomIn, ZoomOut } from 'lucide-react';
-import { clampPan, SAVE_RETRY_MSG, saveFile, trapDialogTab } from '../lib';
+import { clampPan, saveFile, trapDialogTab } from '../lib';
 import type { Photo } from '../lib';
 
 type LightboxProps = {
@@ -13,10 +13,7 @@ type LightboxProps = {
 };
 
 const arrowCls =
-  'pointer-events-auto hidden sm:flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--rose-line)] bg-[rgba(124,27,51,0.9)] text-white shadow-[0_8px_22px_rgba(0,0,0,0.45)] transition hover:scale-110 hover:bg-[var(--rose)] active:scale-95';
-
-const mobileArrowCls =
-  'flex sm:hidden h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--rose-line)] bg-[var(--soft)] text-[var(--blush)] transition hover:bg-[var(--rose)] hover:text-white active:scale-95';
+  'pointer-events-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--rose-line)] bg-[rgba(124,27,51,0.9)] text-white shadow-[0_8px_22px_rgba(0,0,0,0.45)] transition hover:scale-110 hover:bg-[var(--rose)] active:scale-95 sm:h-11 sm:w-11';
 
 function touchDist(t: React.TouchList) {
   return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
@@ -137,8 +134,8 @@ export function Lightbox({ open, items, index, onClose, onIndex, onNotify }: Lig
             zoomed ? 'touch-none' : 'touch-pan-y'
           } ${
             multi
-              ? 'max-w-[96vw] sm:max-w-[min(80vw,860px)]'
-              : 'max-w-[min(96vw,680px)]'
+              ? 'max-w-[calc(100%-76px)] sm:max-w-[min(80vw,860px)]'
+              : 'max-w-[min(92vw,680px)]'
           }`}
         >
           <button
@@ -266,33 +263,9 @@ export function Lightbox({ open, items, index, onClose, onIndex, onNotify }: Lig
 
           <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
             {multi && (
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    resetAndChange(idx - 1);
-                  }}
-                  aria-label="Previous photo"
-                  className={mobileArrowCls}
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </button>
-                <span className="px-1.5 py-1 text-[0.76rem] font-medium tracking-[0.06em] text-[var(--muted)]">
-                  {idx + 1} / {items.length}
-                </span>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    resetAndChange(idx + 1);
-                  }}
-                  aria-label="Next photo"
-                  className={mobileArrowCls}
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </button>
-              </div>
+              <span className="rounded-full border border-[var(--line)] bg-[var(--soft)] px-3 py-1 text-[0.76rem] font-semibold tracking-[0.06em] text-[var(--blush)]">
+                {idx + 1} / {items.length}
+              </span>
             )}
             <button
               type="button"
@@ -301,7 +274,7 @@ export function Lightbox({ open, items, index, onClose, onIndex, onNotify }: Lig
                 toggleZoom();
               }}
               aria-label={zoomed ? 'Zoom out' : 'Zoom in'}
-              className="rose-outline px-3.5 py-2 text-[0.8rem] sm:text-[0.84rem]"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--rose-line)] bg-[var(--soft)] px-3.5 py-2 text-[0.8rem] font-semibold text-[var(--blush)] transition hover:bg-[var(--tint-2)] sm:text-[0.84rem]"
             >
               {zoomed ? <ZoomOut className="h-3.5 w-3.5" /> : <ZoomIn className="h-3.5 w-3.5" />}
               <span>{zoomed ? '1x' : '2x'}</span>
@@ -310,8 +283,8 @@ export function Lightbox({ open, items, index, onClose, onIndex, onNotify }: Lig
               type="button"
               onClick={async (e) => {
                 e.stopPropagation();
-                const ok = await saveFile(item.src, item.downloadName);
-                onNotify(ok ? `Saved ${item.downloadName} ♥` : SAVE_RETRY_MSG);
+                await saveFile(item.src, item.downloadName);
+                onNotify(`Saved ${item.downloadName} ♥`);
               }}
               className="rose-primary px-4 py-2 text-[0.82rem] sm:px-5 sm:text-[0.86rem]"
             >

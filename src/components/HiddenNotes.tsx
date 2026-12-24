@@ -2,7 +2,7 @@ import { Fragment, forwardRef, useEffect, useImperativeHandle, useRef, useState 
 import type { CSSProperties } from 'react';
 import { ArrowRight, Check, Copy, Download, Heart } from 'lucide-react';
 import { notes, poem } from '../data';
-import { burstHearts, SAVE_RETRY_MSG, savePoemCard } from '../lib';
+import { burstHearts, savePoemCard } from '../lib';
 import type { Tab } from '../lib';
 import { Corners } from './Chrome';
 
@@ -110,7 +110,7 @@ export const HiddenNotes = forwardRef<HiddenNotesHandle, HiddenNotesProps>(funct
     try {
       const ok = await savePoemCard(poem);
       if (ok) onNotify('Saved poem card ♥');
-      else onNotify(SAVE_RETRY_MSG);
+      else onNotify('Could not save poem card');
     } finally {
       setSavingPoem(false);
     }
@@ -122,23 +122,27 @@ export const HiddenNotes = forwardRef<HiddenNotesHandle, HiddenNotesProps>(funct
         {!unlocked ? (
           <div
             onClick={unlockNotes}
-            className="lock-pane cursor-pointer px-6 py-10 text-center sm:py-12"
+            className="lock-pane cursor-pointer px-6 py-12 text-center sm:py-14"
           >
+            <Corners />
             <button
               ref={heartBtnRef}
               type="button"
               onClick={unlockNotes}
               aria-label="Unlock 4 hidden notes behind this drawing"
-              className="mb-4 inline-flex h-14 w-14 items-center justify-center rounded-full border border-[var(--gold-line)] bg-[var(--rose)] text-[#fff6f8] transition hover:bg-[var(--rose-dark)]"
+              className="mb-5 inline-flex h-16 w-16 items-center justify-center rounded-full border border-[var(--gold-line)] bg-[radial-gradient(circle_at_30%_25%,var(--rose-lt)_0%,var(--rose)_65%,var(--rose-dark)_100%)] text-[#fff6f8] shadow-[0_0_32px_rgba(228,99,129,0.34)] transition hover:scale-110"
             >
-              <Heart className="h-6 w-6 fill-current" />
+              <Heart className="h-[26px] w-[26px] fill-current" />
             </button>
-            <h3 className="mb-3 font-display text-[clamp(1.65rem,3vw,2.2rem)] font-semibold text-[var(--ink)]">
+            <p className="mb-1.5 block text-[0.72rem] font-semibold uppercase tracking-[0.22em] text-[var(--blush)]">
+              Something I Wanted to Tell You
+            </p>
+            <h3 className="mb-5 font-display text-[clamp(1.65rem,3vw,2.2rem)] font-semibold text-[var(--ink)]">
               4 Little Things Behind This Drawing
             </h3>
-            <p className="font-serif text-[1.12rem] italic text-[var(--ink-2)]">
+            <span className="inline-block rounded-full border border-[var(--rose-line)] bg-transparent px-6 py-2.5 font-serif text-[1.12rem] italic text-[var(--blush)] transition hover:-translate-y-0.5 hover:bg-[var(--rose)] hover:text-white">
               There is a hidden message behind these red roses... Tap the heart to read
-            </p>
+            </span>
           </div>
         ) : (
           <div className="fade-up px-4 py-7 sm:px-9 sm:py-11">
@@ -172,6 +176,13 @@ export const HiddenNotes = forwardRef<HiddenNotesHandle, HiddenNotesProps>(funct
               <article className="poem-box mt-8 px-4 py-7 text-center sm:px-9 sm:py-11">
                 <Corners />
 
+                <span
+                  aria-hidden="true"
+                  className="mb-2 block text-[0.74rem] tracking-[0.36em] text-[var(--gold)] opacity-85"
+                >
+                  ✦ ♥ ✦
+                </span>
+
                 <h4 className="poem-title mb-6 font-display text-[1.52rem] font-semibold text-[var(--blush)]">
                   A Little Poem
                 </h4>
@@ -180,8 +191,8 @@ export const HiddenNotes = forwardRef<HiddenNotesHandle, HiddenNotesProps>(funct
                   {poem.map((pair, idx) => (
                     <Fragment key={pair[0]}>
                       {idx > 0 && (
-                        <span aria-hidden="true" className="text-[0.8rem] text-[var(--rose-lt)] opacity-70">
-                          ·
+                        <span className="text-[0.75rem] tracking-[0.35em] text-[var(--rose-lt)] opacity-75">
+                          · ♥ ·
                         </span>
                       )}
                       <p className="stagger poem-line" style={delayStyle(poemDelays[idx] ?? '0.66s')}>
@@ -197,7 +208,7 @@ export const HiddenNotes = forwardRef<HiddenNotesHandle, HiddenNotesProps>(funct
                   <button
                     type="button"
                     onClick={copyPoem}
-                    className="rose-outline px-4 py-1.5 font-sans text-[0.76rem] tracking-[0.03em]"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--rose-line)] bg-[var(--glass)] px-4 py-1.5 font-sans text-[0.76rem] font-semibold tracking-[0.04em] text-[var(--blush)] transition hover:bg-[var(--rose)] hover:text-[#fff6f8]"
                   >
                     {copied ? (
                       <>
@@ -216,7 +227,7 @@ export const HiddenNotes = forwardRef<HiddenNotesHandle, HiddenNotesProps>(funct
                     disabled={savingPoem}
                     onClick={savePoem}
                     aria-label="Save poem as image card"
-                    className="rose-outline px-4 py-1.5 font-sans text-[0.76rem] tracking-[0.03em]"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--gold-line)] bg-[var(--tint)] px-4 py-1.5 font-sans text-[0.76rem] font-semibold tracking-[0.04em] text-[var(--blush)] transition hover:border-[var(--rose-lt)] hover:bg-[var(--rose)] hover:text-[#fff6f8] disabled:opacity-60"
                   >
                     <Download className="h-3.5 w-3.5" />
                     <span>{savingPoem ? 'Saving...' : 'Save Card'}</span>
@@ -229,7 +240,7 @@ export const HiddenNotes = forwardRef<HiddenNotesHandle, HiddenNotesProps>(funct
               <button
                 type="button"
                 onClick={() => onTab('letter')}
-                className="rose-btn inline-flex items-center gap-2 rounded-lg px-6 py-2.5 font-serif text-[1.12rem] italic"
+                className="rose-btn sheen inline-flex items-center gap-2 rounded-full px-6 py-2.5 font-serif text-[1.12rem] italic transition hover:-translate-y-0.5"
               >
                 <span>Ready for the farewell letter?</span>
                 <ArrowRight className="h-4 w-4" />

@@ -52,7 +52,9 @@ export const MusicBar = forwardRef<MusicBarHandle, MusicBarProps>(function Music
         onClick={toggle}
         aria-pressed={playing}
         aria-label={playing ? `Pause ${track.title}` : `Play ${track.title}`}
-        className="fixed bottom-3.5 left-3.5 z-[60] inline-flex items-center gap-2 rounded-lg border border-[var(--rose-line)] bg-[var(--glass)] py-1.5 pl-2 pr-2.5 text-[0.72rem] font-semibold tracking-[0.02em] text-[var(--blush)] shadow-md backdrop-blur-md transition duration-200 hover:border-[var(--rose-lt)] sm:bottom-5 sm:left-5 sm:gap-2.5 sm:py-1.5 sm:pl-2 sm:pr-3.5 sm:text-[0.8rem]"
+        className={`fixed bottom-3.5 left-3.5 z-[60] inline-flex items-center gap-2 rounded-full border border-[var(--rose-line)] bg-[var(--glass)] py-1.5 pl-1.5 pr-3 text-[0.72rem] font-semibold tracking-[0.02em] text-[var(--blush)] shadow-[0_10px_24px_rgba(0,0,0,0.28)] backdrop-blur-md transition duration-200 hover:-translate-y-0.5 hover:border-[var(--rose-lt)] sm:bottom-5 sm:left-5 sm:gap-2.5 sm:py-1.5 sm:pl-1.5 sm:pr-3.5 sm:text-[0.8rem] ${
+          playing ? 'pill-playing' : ''
+        }`}
       >
         <span
           className={`relative flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[var(--gold-line)] bg-[var(--tint-2)] text-[var(--rose-lt)] sm:h-7 sm:w-7 ${
@@ -96,7 +98,7 @@ export const MusicBar = forwardRef<MusicBarHandle, MusicBarProps>(function Music
           <Music className="h-3.5 w-3.5 shrink-0 text-[var(--gold)] opacity-80" />
         )}
 
-        <span className="hidden whitespace-nowrap sm:inline">{track.title}</span>
+        <span className="whitespace-nowrap">{track.title}</span>
       </button>
     </>
   );

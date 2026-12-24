@@ -100,12 +100,6 @@ function PhotoCard({
 export function Party({ onTab, onLightbox, onNotify }: PartyProps) {
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    return () => {
-      window.dispatchEvent(new Event('video-unmount'));
-    };
-  }, []);
-
   async function save(url: string, filename: string, label: string) {
     const ok = await saveFile(url, filename);
     onNotify(ok ? `Saved ${label} ♥` : SAVE_RETRY_MSG);
@@ -161,6 +155,7 @@ export function Party({ onTab, onLightbox, onNotify }: PartyProps) {
           <div className="aspect-[3/2] w-full overflow-hidden rounded-[8px] border border-[var(--line)] bg-[var(--bg-2)]">
             <video
               controls
+              muted
               playsInline
               preload="metadata"
               poster={partyVideo.poster}

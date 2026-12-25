@@ -40,7 +40,7 @@ export function Lightbox({ open, items, index, onClose, onIndex, onNotify }: Lig
   const dragRef = useRef<{ startX: number; startY: number; baseX: number; baseY: number } | null>(
     null,
   );
-  const lastTapRef = useRef(0);
+  const lastTapRef = useRef({ time: 0, x: 0, y: 0 });
   const lastTouchZoomRef = useRef(0);
 
   const resetZoom = useCallback(() => {
@@ -164,17 +164,18 @@ export function Lightbox({ open, items, index, onClose, onIndex, onNotify }: Lig
               }
               if (e.touches.length === 1) {
                 const now = Date.now();
-                if (now - lastTapRef.current < 280) {
-                  e.preventDefault();
+                const t = e.touches[0];
+                const prev = lastTapRef.current;
+                const near = t ? Math.hypot(t.clientX - prev.x, t.clientY - prev.y) < 48 : false;
+                if (now - prev.time < 280 && near) {
                   lastTouchZoomRef.current = now;
                   toggleZoom();
-                  lastTapRef.current = 0;
+                  lastTapRef.current = { time: 0, x: 0, y: 0 };
                   touchX.current = null;
                   dragRef.current = null;
                   return;
                 }
-                lastTapRef.current = now;
-                const t = e.touches[0];
+                lastTapRef.current = { time: now, x: t?.clientX ?? 0, y: t?.clientY ?? 0 };
                 if (zoomed && t) {
                   dragRef.current = {
                     startX: t.clientX,
@@ -246,7 +247,7 @@ export function Lightbox({ open, items, index, onClose, onIndex, onNotify }: Lig
               dragRef.current = null;
               setDragging(false);
             }}
-            className={`overflow-hidden rounded-[10px] ${
+            className={`flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-[10px] ${
               multi ? 'max-h-[calc(84vh-74px)]' : 'max-h-[calc(82vh-70px)]'
             }`}
           >
@@ -270,7 +271,7 @@ export function Lightbox({ open, items, index, onClose, onIndex, onNotify }: Lig
             />
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+          <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-3">
             {multi && (
               <div className="flex items-center gap-1.5">
                 <button
@@ -307,7 +308,7 @@ export function Lightbox({ open, items, index, onClose, onIndex, onNotify }: Lig
                 toggleZoom();
               }}
               aria-label={zoomed ? 'Zoom out' : 'Zoom in'}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--rose-line)] bg-[var(--soft)] px-3.5 py-2 text-[0.8rem] font-semibold text-[var(--blush)] transition hover:bg-[var(--tint-2)] sm:text-[0.84rem]"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--rose-line)] bg-[var(--soft)] px-3 py-1.5 text-[0.78rem] font-semibold text-[var(--blush)] transition hover:bg-[var(--tint-2)] sm:px-3.5 sm:py-2 sm:text-[0.84rem]"
             >
               {zoomed ? <ZoomOut className="h-3.5 w-3.5" /> : <ZoomIn className="h-3.5 w-3.5" />}
               <span>{zoomed ? '1x' : '2x'}</span>
@@ -319,10 +320,12 @@ export function Lightbox({ open, items, index, onClose, onIndex, onNotify }: Lig
                 const ok = await saveFile(item.src, item.downloadName);
                 onNotify(ok ? `Saved ${item.downloadName} ♥` : "If it didn't save, please try again");
               }}
-              className="rose-primary px-4 py-2 text-[0.82rem] sm:px-5 sm:text-[0.86rem]"
+              className="rose-primary px-3.5 py-1.5 text-[0.78rem] sm:px-5 sm:py-2 sm:text-[0.86rem]"
             >
               <Download className="h-4 w-4" />
-              <span>Download High Quality</span>
+              <span>
+                Download<span className="hidden sm:inline"> High Quality</span>
+              </span>
             </button>
           </div>
         </div>

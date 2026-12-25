@@ -160,7 +160,7 @@ export function Letter({ onTab }: { onTab: (t: Tab) => void }) {
                     {letter.signLabel}
                   </span>
                   <div className="inline-flex flex-col items-end">
-                    {!sigFailed ? (
+                    {letter.signatureSrc && !sigFailed ? (
                       <>
                         <img
                           src={letter.signatureSrc}

@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Heart, Music } from 'lucide-react';
-import { track } from '../data';
+import { Heart } from 'lucide-react';
 import { burstHearts, trapDialogTab } from '../lib';
 import { Corners } from './Chrome';
 
@@ -74,15 +73,10 @@ export function IntroCard({ onEnter }: { onEnter: (withMusic: boolean) => void }
           <span>Tap to Enter</span>
         </button>
 
-        <div className="mt-4 flex items-center justify-center gap-1.5 text-[0.76rem] text-[var(--muted)]">
-          <Music className="h-3.5 w-3.5 text-[var(--gold)]" />
-          <span>{track.title}</span>
-        </div>
-
         <button
           type="button"
           onClick={(e) => enter(false, e)}
-          className="mt-3 inline-block text-[0.74rem] font-medium text-[var(--muted)] underline decoration-[var(--rose-line)] underline-offset-4 transition hover:text-[var(--ink)]"
+          className="mt-4 inline-block text-[0.74rem] font-medium text-[var(--muted)] underline decoration-[var(--rose-line)] underline-offset-4 transition hover:text-[var(--ink)]"
         >
           Enter without music
         </button>

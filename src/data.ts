@@ -113,7 +113,7 @@ export const letter = {
   signLabel: 'Presented by',
   signName: 'Nyi Min Htet',
   signDate: '03.11.2026',
-  signatureSrc: 'assets/signature.png',
+  signatureSrc: '',
   psText: 'Red roses always mean something special when combined with lilies.',
 };
 

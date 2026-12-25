@@ -198,16 +198,24 @@ describe('image navigation and zoom', () => {
     const img = container.querySelector('img') as HTMLImageElement;
     const stage = img.parentElement as HTMLDivElement;
 
-    const mkTouch = () =>
+    const mkTouch = (x: number, y: number) =>
       Object.assign(new dom.win.Event('touchstart', { bubbles: true, cancelable: true }), {
-        touches: [{ clientX: 100, clientY: 100 }],
+        touches: [{ clientX: x, clientY: y }],
       });
 
     await act(async () => {
-      stage.dispatchEvent(mkTouch() as unknown as Event);
+      stage.dispatchEvent(mkTouch(50, 100) as unknown as Event);
     });
     await act(async () => {
-      stage.dispatchEvent(mkTouch() as unknown as Event);
+      stage.dispatchEvent(mkTouch(200, 100) as unknown as Event);
+    });
+    expect(img.style.transform).toContain('scale(1)');
+
+    await act(async () => {
+      stage.dispatchEvent(mkTouch(100, 100) as unknown as Event);
+    });
+    await act(async () => {
+      stage.dispatchEvent(mkTouch(100, 100) as unknown as Event);
     });
     expect(img.style.transform).toContain('scale(2)');
 

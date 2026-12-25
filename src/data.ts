@@ -123,7 +123,7 @@ export const siteLink = {
 };
 
 export const track = {
-  src: 'assets/i-think-they-call-this-love.mp3',
+  src: 'assets/i-think-they-call-this-love.mp3?v=2',
   title: 'I Think They Call This Love',
 };
 

@@ -144,10 +144,12 @@ export function useBackgroundAudio({
           if (graph.ctx.state === 'suspended') {
             await Promise.race([
               resume.catch(() => {}),
-              new Promise<void>((r) => window.setTimeout(r, 40)),
+              new Promise<void>((r) => window.setTimeout(r, 350)),
             ]);
           }
-          if (graph.ctx.state !== 'running') return false;
+          if (graph.ctx.state !== 'running' || st.current.userPaused || document.hidden) {
+            return false;
+          }
           await audio.play();
           if (resumingFade) setPlaying(true);
           return true;

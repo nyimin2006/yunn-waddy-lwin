@@ -184,4 +184,80 @@ describe('audio state transitions', () => {
     });
     expect(audio.paused).toBe(false);
   });
+
+  it('resumes automatically on focus when AudioContext.resume() takes 80ms', async () => {
+    const origAC = (dom.win.window as unknown as { AudioContext?: unknown }).AudioContext;
+    let ctxState: 'suspended' | 'running' = 'suspended';
+
+    class MockAudioContext {
+      currentTime = 0;
+      destination = {};
+      get state() {
+        return ctxState;
+      }
+      createMediaElementSource() {
+        return { connect: () => {} };
+      }
+      createGain() {
+        return {
+          gain: {
+            value: 0,
+            cancelScheduledValues: () => {},
+            setValueAtTime: () => {},
+            exponentialRampToValueAtTime: () => {},
+          },
+          connect: () => {},
+        };
+      }
+      resume() {
+        return new Promise<void>((resolve) => {
+          setTimeout(() => {
+            ctxState = 'running';
+            resolve();
+          }, 80);
+        });
+      }
+      suspend() {
+        ctxState = 'suspended';
+        return Promise.resolve();
+      }
+      close() {
+        return Promise.resolve();
+      }
+    }
+
+    (dom.win.window as unknown as { AudioContext?: unknown }).AudioContext = MockAudioContext;
+
+    try {
+      const ref = createRef<MusicBarHandle>();
+      await act(async () => {
+        root.render(<MusicBar ref={ref} onNotify={() => {}} waitForEnter />);
+      });
+
+      const audio = container.querySelector('audio') as HTMLAudioElement;
+      mockAudioElement(audio);
+
+      await act(async () => {
+        ref.current?.start();
+        await new Promise((r) => setTimeout(r, 110));
+      });
+      expect(audio.paused).toBe(false);
+      expect(ctxState).toBe('running');
+
+      await act(async () => {
+        dom.win.window.dispatchEvent(new dom.win.Event('blur') as unknown as Event);
+      });
+      expect(audio.paused).toBe(true);
+      expect(ctxState).toBe('suspended');
+
+      await act(async () => {
+        dom.win.window.dispatchEvent(new dom.win.Event('focus') as unknown as Event);
+        await new Promise((r) => setTimeout(r, 140));
+      });
+      expect(ctxState).toBe('running');
+      expect(audio.paused).toBe(false);
+    } finally {
+      (dom.win.window as unknown as { AudioContext?: unknown }).AudioContext = origAC;
+    }
+  });
 });

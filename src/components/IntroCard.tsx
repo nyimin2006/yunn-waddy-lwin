@@ -76,7 +76,7 @@ export function IntroCard({ onEnter }: { onEnter: (withMusic: boolean) => void }
         <button
           type="button"
           onClick={(e) => enter(false, e)}
-          className="mt-4 inline-block text-[0.74rem] font-medium text-[var(--muted)] underline decoration-[var(--rose-line)] underline-offset-4 transition hover:text-[var(--ink)]"
+          className="mx-auto mt-4 block text-[0.74rem] font-medium text-[var(--muted)] underline decoration-[var(--rose-line)] underline-offset-4 transition hover:text-[var(--ink)]"
         >
           Enter without music
         </button>

@@ -43,7 +43,7 @@ export function Gallery({ lightboxOpen, coverOpen, onTab, onLightbox, onNotify }
 
   const notesRef = useRef<HiddenNotesHandle | null>(null);
   const swapTimerRef = useRef<number | null>(null);
-  const touchXRef = useRef<number | null>(null);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
   const current = editions[selectedIdx];
 
@@ -216,14 +216,20 @@ export function Gallery({ lightboxOpen, coverOpen, onTab, onLightbox, onNotify }
 
               <div
                 onTouchStart={(e) => {
-                  touchXRef.current = e.touches[0]?.clientX ?? null;
+                  const t = e.touches[0];
+                  touchStartRef.current = t ? { x: t.clientX, y: t.clientY } : null;
                 }}
                 onTouchEnd={(e) => {
-                  if (touchXRef.current === null) return;
-                  const endX = e.changedTouches[0]?.clientX;
-                  const dx = endX !== undefined ? endX - touchXRef.current : 0;
-                  touchXRef.current = null;
-                  if (Math.abs(dx) >= 40) stepEdition(dx < 0 ? 1 : -1);
+                  const start = touchStartRef.current;
+                  touchStartRef.current = null;
+                  if (!start) return;
+                  const t = e.changedTouches[0];
+                  if (!t) return;
+                  const dx = t.clientX - start.x;
+                  const dy = t.clientY - start.y;
+                  if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy)) {
+                    stepEdition(dx < 0 ? 1 : -1);
+                  }
                 }}
                 className="relative min-w-0 flex-1 max-w-[536px] touch-pan-y"
               >

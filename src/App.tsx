@@ -41,9 +41,17 @@ export function App() {
   const lbPushedRef = useRef(false);
   const ignoringPopRef = useRef(false);
   const tabRef = useRef(tab);
+  const lbTriggerRef = useRef<HTMLElement | null>(null);
+  const prevLbOpenRef = useRef(false);
 
   useEffect(() => {
+    const wasOpen = prevLbOpenRef.current;
+    prevLbOpenRef.current = lb.open;
     lbOpenRef.current = lb.open;
+    if (wasOpen && !lb.open) {
+      lbTriggerRef.current?.focus();
+      lbTriggerRef.current = null;
+    }
   }, [lb.open]);
 
   useEffect(() => {
@@ -141,6 +149,7 @@ export function App() {
 
   function openLightbox(items: Photo[], idx = 0) {
     if (!lbOpenRef.current) {
+      lbTriggerRef.current = document.activeElement as HTMLElement | null;
       window.history.pushState({ tab, lb: true }, '', window.location.href);
       lbPushedRef.current = true;
     }

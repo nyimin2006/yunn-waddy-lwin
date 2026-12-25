@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
 import { App } from '../src/App';
 import { Gallery } from '../src/components/Gallery';
+import { IntroCard } from '../src/components/IntroCard';
 import { Lightbox } from '../src/components/Lightbox';
 import { clampPan, trapDialogTab } from '../src/lib';
 import type { Photo } from '../src/lib';
@@ -223,5 +224,80 @@ describe('image navigation and zoom', () => {
       img.dispatchEvent(new dom.win.MouseEvent('dblclick', { bubbles: true }) as unknown as Event);
     });
     expect(img.style.transform).toContain('scale(2)');
+  });
+
+  it('IntroCard stacks Enter without music as a block below Tap to Enter', async () => {
+    await act(async () => {
+      root.render(<IntroCard onEnter={() => {}} />);
+    });
+    const muteBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Enter without music'),
+    ) as HTMLButtonElement;
+    expect(muteBtn.className).toContain('block');
+    expect(muteBtn.className).not.toContain('inline-block');
+  });
+
+  it('Gallery ignores diagonal vertical scroll touches and switches on horizontal swipe', async () => {
+    await act(async () => {
+      root.render(
+        <Gallery
+          lightboxOpen={false}
+          coverOpen={false}
+          onTab={() => {}}
+          onLightbox={() => {}}
+          onNotify={() => {}}
+        />,
+      );
+    });
+
+    const img = container.querySelector('img[alt*="Yunn Waddy Lwin"]') as HTMLImageElement;
+    const swipeBox = img.closest('.touch-pan-y') as HTMLElement;
+
+    const mkTouch = (type: string, x: number, y: number) =>
+      Object.assign(new dom.win.Event(type, { bubbles: true }), {
+        touches: [{ clientX: x, clientY: y }],
+        changedTouches: [{ clientX: x, clientY: y }],
+      });
+
+    await act(async () => {
+      swipeBox.dispatchEvent(mkTouch('touchstart', 100, 100) as unknown as Event);
+      swipeBox.dispatchEvent(mkTouch('touchend', 150, 260) as unknown as Event);
+      await new Promise((r) => setTimeout(r, 150));
+    });
+    expect(container.textContent).toContain('To Yunn Waddy Lwin');
+
+    await act(async () => {
+      swipeBox.dispatchEvent(mkTouch('touchstart', 200, 100) as unknown as Event);
+      swipeBox.dispatchEvent(mkTouch('touchend', 140, 110) as unknown as Event);
+      await new Promise((r) => setTimeout(r, 150));
+    });
+    expect(container.textContent).toContain('To Vienna');
+  });
+
+  it('App restores focus to the triggering photo button after Lightbox closes on Escape', async () => {
+    await act(async () => {
+      root.render(<App />);
+    });
+
+    const enterBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Enter without music'),
+    ) as HTMLButtonElement;
+    await act(async () => {
+      enterBtn.click();
+      await new Promise((r) => setTimeout(r, 700));
+    });
+
+    const zoomOpenBtn = container.querySelector('button[aria-label^="Zoom "]') as HTMLButtonElement;
+    zoomOpenBtn.focus();
+    expect(dom.win.document.activeElement).toBe(zoomOpenBtn);
+
+    await act(async () => zoomOpenBtn.click());
+    expect(container.querySelector('[role="dialog"][aria-label="Full Image View"]')).not.toBeNull();
+
+    await act(async () => {
+      dom.win.document.dispatchEvent(new dom.win.KeyboardEvent('keydown', { key: 'Escape' }) as unknown as Event);
+    });
+    expect(container.querySelector('[role="dialog"][aria-label="Full Image View"]')).toBeNull();
+    expect(dom.win.document.activeElement).toBe(zoomOpenBtn);
   });
 });

@@ -88,9 +88,9 @@ export function TopBar({
           type="button"
           onClick={() => onTab('drawings')}
           aria-label="Home"
-          className="hidden h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--rose-line)] bg-[var(--tint)] shadow-[0_0_16px_rgba(228,99,129,0.22)] transition duration-200 hover:scale-110 hover:bg-[var(--rose)] hover:text-white sm:flex sm:h-9 sm:w-9"
+          className="hidden h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--rose-line)] bg-[var(--tint)] text-[var(--rose-lt)] shadow-[0_0_16px_rgba(228,99,129,0.22)] transition duration-200 hover:scale-110 hover:bg-[var(--rose)] hover:text-white sm:flex sm:h-9 sm:w-9"
         >
-          <Heart className="h-3.5 w-3.5 fill-current text-[var(--rose-lt)] transition-colors hover:text-white sm:h-4 sm:w-4" />
+          <Heart className="h-3.5 w-3.5 fill-current sm:h-4 sm:w-4" />
         </button>
 
         <div className="nav-dock flex items-center gap-0.5 rounded-full p-0.5 sm:gap-1.5 sm:p-1">

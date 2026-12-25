@@ -11,8 +11,8 @@
 ## Audio Playback Strategy
 - **Web Audio + Fallback**: Uses a `GainNode` (`0.18` target gain, `2.6s` exponential fade-in) when `AudioContext` is available, with an `<audio>.volume` fade fallback.
 - **Mobile Gesture Unlock**: `IntroCard` ("Tap to Enter") triggers `start()` directly inside the user gesture; if autoplay is blocked, `useBackgroundAudio` arms capture-phase touch/click/key unlock listeners.
-- **Background & In-App WebView Stop**: `visibilitychange`, `freeze`, `pagehide`, `beforeunload`, and `blur` pause `<audio>` synchronously and suspend `AudioContext` immediately so audio never lingers when switching apps or leaving an Instagram in-app browser.
-- **Video Ducking**: Playing any `<video>` pauses background music and resumes it on `pause`, `ended`, or `video-unmount` (when the page is visible).
+- **Background & In-App WebView Stop**: `visibilitychange`, `freeze`, `pagehide`, and `blur` pause `<audio>` synchronously and suspend `AudioContext` immediately so audio never lingers when switching apps or leaving an Instagram in-app browser.
+- **Video Ducking**: Playing an unmuted `<video>` pauses background music and resumes it on `pause`, `ended`, or `video-unmount` (when the page is visible).
 
 ## Media & Client-Side Exports
 - **Dual-Resolution Party Media**: Murdoch party grids and lightbox display fast `1200×800` `-web.jpg` previews while downloads serve full-resolution originals (`3600×2400` / `1800×1200`).

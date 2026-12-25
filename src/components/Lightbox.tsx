@@ -66,7 +66,8 @@ export function Lightbox({ open, items, index, onClose, onIndex, onNotify }: Lig
 
   useEffect(() => {
     if (!open) return;
-    lastFocusRef.current = document.activeElement as HTMLElement | null;
+    const active = document.activeElement as HTMLElement | null;
+    lastFocusRef.current = active && active !== document.body ? active : null;
     closeRef.current?.focus();
     return () => lastFocusRef.current?.focus();
   }, [open]);

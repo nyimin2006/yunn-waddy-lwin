@@ -516,6 +516,16 @@ export function useBackgroundAudio({
     mute,
     toggle,
     onAudioPlay: () => {
+      const s = st.current;
+      if (!s.fadingOut && !s.starting && s.ctx && s.gain && s.ctx.state !== 'closed') {
+        s.userPaused = false;
+        if (s.ctx.state !== 'running') void s.ctx.resume().catch(() => {});
+        const t = s.ctx.currentTime;
+        const cur = Math.max(0.0001, s.gain.gain.value);
+        s.gain.gain.cancelScheduledValues(t);
+        s.gain.gain.setValueAtTime(cur, t);
+        s.gain.gain.exponentialRampToValueAtTime(VOL, t + FADE_SEC);
+      }
       setPlaying(true);
       setPromptTap(false);
     },

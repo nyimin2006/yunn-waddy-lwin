@@ -29,7 +29,7 @@ function scrollTop() {
 export function App() {
   const [tab, setTab] = useState<Tab>(() => tabFromHash(window.location.hash));
   const [theme, setTheme] = useState<Theme>(() => readTheme());
-  const [toast, setToast] = useState('');
+  const [toast, setToast] = useState({ id: 0, msg: '' });
   const [showTop, setShowTop] = useState(false);
   const [entered, setEntered] = useState(false);
   const [showCover, setShowCover] = useState(true);
@@ -151,9 +151,12 @@ export function App() {
   }, []);
 
   const notify = useCallback((msg: string) => {
-    setToast(msg);
+    setToast((prev) => ({ id: prev.id + 1, msg }));
     if (toastTimer.current) window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setToast(''), 2200);
+    toastTimer.current = window.setTimeout(
+      () => setToast((prev) => ({ ...prev, msg: '' })),
+      2200,
+    );
   }, []);
 
   function switchTab(next: Tab) {
@@ -289,10 +292,10 @@ export function App() {
         role="status"
         aria-live="polite"
         className={`pointer-events-none fixed bottom-28 left-1/2 z-[110] max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-full border border-[var(--rose-line)] bg-[var(--glass)] px-5 py-2 text-center text-[0.8rem] font-semibold tracking-[0.02em] text-[var(--ink-hi)] shadow-[0_12px_30px_rgba(0,0,0,0.34)] backdrop-blur-md sm:bottom-6 sm:whitespace-nowrap sm:text-[0.84rem] ${
-          toast ? 'toast-in opacity-100' : 'opacity-0'
+          toast.msg ? 'toast-in opacity-100' : 'opacity-0'
         }`}
       >
-        {toast}
+        {toast.msg ? <span key={toast.id} className="inline-block">{toast.msg}</span> : null}
       </div>
 
       {showCover && <IntroCard onEnter={enterSite} />}

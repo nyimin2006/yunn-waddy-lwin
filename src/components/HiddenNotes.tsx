@@ -259,7 +259,7 @@ export const HiddenNotes = forwardRef<HiddenNotesHandle, HiddenNotesProps>(funct
                   <button
                     type="button"
                     onClick={copyPoem}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--rose-line)] bg-[var(--glass)] px-4 py-1.5 font-sans text-[0.76rem] font-semibold tracking-[0.04em] text-[var(--blush)] transition hover:bg-[var(--rose)] hover:text-[#fff6f8]"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--rose-line)] bg-[var(--glass)] px-4 py-2.5 font-sans text-[0.76rem] font-semibold tracking-[0.04em] text-[var(--blush)] transition hover:bg-[var(--rose)] hover:text-[#fff6f8] sm:py-1.5"
                   >
                     {copied ? (
                       <>
@@ -279,7 +279,7 @@ export const HiddenNotes = forwardRef<HiddenNotesHandle, HiddenNotesProps>(funct
                     onClick={savePoem}
                     aria-busy={savingPoem}
                     aria-label={savingPoem ? 'Saving poem card' : 'Save Card as image'}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--gold-line)] bg-[var(--tint)] px-4 py-1.5 font-sans text-[0.76rem] font-semibold tracking-[0.04em] text-[var(--blush)] transition hover:border-[var(--rose-lt)] hover:bg-[var(--rose)] hover:text-[#fff6f8] disabled:opacity-60"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--gold-line)] bg-[var(--tint)] px-4 py-2.5 font-sans text-[0.76rem] font-semibold tracking-[0.04em] text-[var(--blush)] transition hover:border-[var(--rose-lt)] hover:bg-[var(--rose)] hover:text-[#fff6f8] disabled:opacity-60 sm:py-1.5"
                   >
                     <Download className="h-3.5 w-3.5" />
                     <span>{savingPoem ? 'Saving...' : 'Save Card'}</span>

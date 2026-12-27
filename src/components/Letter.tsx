@@ -13,7 +13,7 @@ function inkDelay(d: string): CSSProperties {
 export function Letter({ onTab }: { onTab: (t: Tab) => void }) {
   const [open, setOpen] = useState(false);
   const [sigFailed, setSigFailed] = useState(false);
-  const sealRef = useRef<HTMLDivElement | null>(null);
+  const sealRef = useRef<HTMLButtonElement | null>(null);
   const paperRef = useRef<HTMLElement | null>(null);
 
   function openLetter() {
@@ -66,27 +66,20 @@ export function Letter({ onTab }: { onTab: (t: Tab) => void }) {
           <div className="env-back" />
           <div className="env-flap" />
 
-          <div
+          <button
             ref={sealRef}
-            role="button"
-            tabIndex={open ? -1 : 0}
+            type="button"
+            disabled={open}
             aria-hidden={open}
             aria-label="Break wax seal to open letter"
             onClick={(e) => {
               e.stopPropagation();
               openLetter();
             }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                e.stopPropagation();
-                openLetter();
-              }
-            }}
-            className="seal"
+            className="seal p-0"
           >
             <Heart className="h-6 w-6 fill-current text-[#f9eff2]" />
-          </div>
+          </button>
 
           <div inert={!open} aria-hidden={!open} className="paper-slot">
             <div className="paper-inner">

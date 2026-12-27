@@ -54,7 +54,7 @@ describe('image navigation and zoom', () => {
     expect(dom.win.document.activeElement).toBe(b2);
   });
 
-  it('Lightbox navigates wrap-around, toggles 2x/1x zoom, and closes on Escape', () => {
+  it('Lightbox navigates wrap-around, toggles 2x/1x zoom, and closes on Escape', async () => {
     const items: Photo[] = [
       { src: 'a.jpg', downloadName: 'a.jpg', alt: 'Photo A' },
       { src: 'b.jpg', downloadName: 'b.jpg', alt: 'Photo B' },
@@ -63,7 +63,7 @@ describe('image navigation and zoom', () => {
     let closed = false;
 
     const render = (idx: number) =>
-      act(() => {
+      act(async () => {
         root.render(
           <Lightbox
             open
@@ -74,26 +74,26 @@ describe('image navigation and zoom', () => {
             }}
             onIndex={(next) => {
               currentIdx = next;
-              render(next);
+              void render(next);
             }}
             onNotify={() => {}}
           />,
         );
       });
 
-    render(0);
+    await render(0);
     const prevBtn = container.querySelector('button[aria-label="Previous photo"]') as HTMLButtonElement;
-    act(() => prevBtn.click());
+    await act(async () => prevBtn.click());
     expect(currentIdx).toBe(1);
     expect(container.textContent).toContain('2 / 2');
 
     const zoomBtn = container.querySelector('button[aria-label="Zoom in"]') as HTMLButtonElement;
-    act(() => zoomBtn.click());
+    await act(async () => zoomBtn.click());
     expect(container.querySelector('button[aria-label="Zoom out"]')).not.toBeNull();
     const img = container.querySelector('img') as HTMLImageElement;
     expect(img.style.transform).toContain('scale(2)');
 
-    act(() => {
+    await act(async () => {
       dom.win.document.dispatchEvent(new dom.win.KeyboardEvent('keydown', { key: 'Escape' }) as unknown as Event);
     });
     expect(closed).toBe(true);

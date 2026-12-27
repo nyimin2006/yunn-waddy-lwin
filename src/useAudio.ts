@@ -26,6 +26,8 @@ export function useBackgroundAudio({
     missing: false,
     fadingOut: false,
     gestureStart: false,
+    starting: false,
+    opId: 0,
     fadeId: 0,
     pauseOutTimer: 0,
     ctx: null as AudioContext | null,
@@ -63,10 +65,19 @@ export function useBackgroundAudio({
 
   const getGraph = useCallback((audio: HTMLAudioElement, create: boolean) => {
     const s = st.current;
-    if (s.ctx && s.gain && s.srcEl === audio) {
+    if (s.ctx && s.gain && s.srcEl === audio && s.ctx.state !== 'closed') {
+      audio.volume = 1;
       return { ctx: s.ctx, gain: s.gain };
     }
     if (!create) return null;
+
+    if (s.ctx) {
+      const old = s.ctx;
+      s.ctx = null;
+      s.gain = null;
+      s.srcEl = null;
+      if (old.state !== 'closed') void old.close().catch(() => {});
+    }
 
     const nav = navigator as Navigator & { audioSession?: { type: string } };
     try {
@@ -77,8 +88,9 @@ export function useBackgroundAudio({
       window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return null;
 
+    let ctx: AudioContext | null = null;
     try {
-      const ctx = new AudioCtx();
+      ctx = new AudioCtx();
       const src = ctx.createMediaElementSource(audio);
       const gain = ctx.createGain();
       gain.gain.value = 0.0001;
@@ -90,6 +102,7 @@ export function useBackgroundAudio({
       s.srcEl = audio;
       return { ctx, gain };
     } catch {
+      if (ctx && ctx.state !== 'closed') void ctx.close().catch(() => {});
       return null;
     }
   }, []);
@@ -114,15 +127,27 @@ export function useBackgroundAudio({
 
   const playSong = useCallback(
     async (warnMissing: boolean, gesture = false): Promise<boolean> => {
+      const id = ++st.current.opId;
+      st.current.starting = true;
       const resumingFade = st.current.fadingOut;
       stopFade();
       const audio = audioRef.current;
-      if (!audio) return false;
-      if (!audio.paused && !resumingFade) return true;
+      if (!audio) {
+        st.current.starting = false;
+        return false;
+      }
+      if (!audio.paused && !resumingFade && (!st.current.ctx || st.current.ctx.state === 'running')) {
+        st.current.starting = false;
+        return true;
+      }
       if (st.current.missing) {
+        st.current.starting = false;
         if (warnMissing) notifyRef.current(MISSING_MSG);
         return false;
       }
+
+      const cancelled = () =>
+        st.current.opId !== id || st.current.userPaused || st.current.missing || document.hidden;
 
       const graph = getGraph(audio, gesture);
       try {
@@ -133,58 +158,96 @@ export function useBackgroundAudio({
           graph.gain.gain.setValueAtTime(startGain, t);
           graph.gain.gain.exponentialRampToValueAtTime(VOL, t + FADE_SEC);
 
-          const resume = graph.ctx.state === 'suspended' ? graph.ctx.resume() : Promise.resolve();
+          const resume = graph.ctx.state !== 'running' ? graph.ctx.resume() : Promise.resolve();
           if (gesture) {
-            await Promise.all([resume, audio.play()]);
-            const ok = graph.ctx.state === 'running' && !audio.paused;
-            if (ok && resumingFade) setPlaying(true);
-            return ok;
+            const playP = audio.play();
+            await Promise.all([
+              Promise.race([
+                resume.catch(() => {}),
+                new Promise<void>((r) => window.setTimeout(r, 500)),
+              ]),
+              playP,
+            ]);
+            if (cancelled() || graph.ctx.state !== 'running') {
+              if (!audio.paused) audio.pause();
+              if (document.hidden && graph.ctx.state === 'running') {
+                void graph.ctx.suspend().catch(() => {});
+              }
+              return false;
+            }
+            if (resumingFade) setPlaying(true);
+            return true;
           }
 
-          if (graph.ctx.state === 'suspended') {
+          if (graph.ctx.state !== 'running') {
             await Promise.race([
               resume.catch(() => {}),
               new Promise<void>((r) => window.setTimeout(r, 350)),
             ]);
           }
-          if (graph.ctx.state !== 'running' || st.current.userPaused || document.hidden) {
+          if (cancelled() || graph.ctx.state !== 'running') {
+            if (document.hidden && graph.ctx.state === 'running') {
+              void graph.ctx.suspend().catch(() => {});
+            }
             return false;
           }
           await audio.play();
+          if (cancelled() || graph.ctx.state !== 'running') {
+            if (!audio.paused) audio.pause();
+            if (document.hidden && graph.ctx.state === 'running') {
+              void graph.ctx.suspend().catch(() => {});
+            }
+            return false;
+          }
           if (resumingFade) setPlaying(true);
           return true;
         }
 
         if (!resumingFade) audio.volume = 0;
         await audio.play();
+        if (cancelled()) {
+          if (!audio.paused) audio.pause();
+          return false;
+        }
         if (resumingFade) setPlaying(true);
         fadeVolume(audio, resumingFade);
         return true;
       } catch (err) {
         const name = err instanceof DOMException ? err.name : '';
-        if (warnMissing && name !== 'AbortError' && name !== 'NotAllowedError') {
-          notifyRef.current(MISSING_MSG);
+        if (name !== 'AbortError' && name !== 'NotAllowedError') {
+          st.current.missing = true;
+          if (warnMissing) notifyRef.current(MISSING_MSG);
         }
         return false;
+      } finally {
+        if (st.current.opId === id) st.current.starting = false;
       }
     },
     [fadeVolume, getGraph, stopFade],
   );
 
   const pauseSong = useCallback(() => {
+    st.current.opId += 1;
+    st.current.starting = false;
     stopFade();
     const audio = audioRef.current;
     if (audio && !audio.paused) audio.pause();
   }, [stopFade]);
 
   const fadeOutPause = useCallback(() => {
+    st.current.opId += 1;
+    st.current.starting = false;
     stopFade();
     const audio = audioRef.current;
     if (!audio || audio.paused) return;
-    st.current.fadingOut = true;
 
     const { ctx, gain } = st.current;
-    if (ctx && gain && ctx.state === 'running') {
+    if (ctx && gain) {
+      if (ctx.state !== 'running') {
+        audio.pause();
+        return;
+      }
+      st.current.fadingOut = true;
       const t = ctx.currentTime;
       const cur = Math.max(0.0002, gain.gain.value);
       gain.gain.cancelScheduledValues(t);
@@ -198,6 +261,7 @@ export function useBackgroundAudio({
       return;
     }
 
+    st.current.fadingOut = true;
     const startVol = audio.volume;
     const steps = 7;
     let n = 0;
@@ -213,10 +277,15 @@ export function useBackgroundAudio({
   }, [stopFade]);
 
   const pauseForBackground = useCallback(() => {
+    st.current.opId += 1;
+    const wasStarting = st.current.starting;
+    st.current.starting = false;
     stopFade();
     const audio = audioRef.current;
-    if (audio && !audio.paused) {
+    if (((audio && !audio.paused) || wasStarting) && !st.current.userPaused) {
       st.current.byBg = true;
+    }
+    if (audio && !audio.paused) {
       audio.pause();
     }
     const { ctx, gain } = st.current;
@@ -225,7 +294,7 @@ export function useBackgroundAudio({
       gain.gain.cancelScheduledValues(t);
       gain.gain.setValueAtTime(0.0001, t);
     }
-    if (ctx && ctx.state === 'running') {
+    if (ctx && ctx.state !== 'closed') {
       void ctx.suspend().catch(() => {});
     }
   }, [stopFade]);
@@ -235,7 +304,7 @@ export function useBackgroundAudio({
     if (s.byBg && !s.userPaused && !s.byVideo && !s.missing && !document.hidden) {
       s.byBg = false;
       void playSong(false, false).then((ok) => {
-        if (!ok && !s.userPaused) setPromptTap(true);
+        if (!ok && !s.userPaused && !s.byBg && !s.missing) setPromptTap(true);
       });
     }
   }, [playSong]);
@@ -295,8 +364,16 @@ export function useBackgroundAudio({
         return;
       }
       if (e.type === 'touchend' && moved) return;
-      const el = e.target as HTMLElement | null;
+      if (
+        e instanceof KeyboardEvent &&
+        (e.metaKey || e.ctrlKey || e.altKey || e.key === 'Tab' || e.key === 'Shift' || e.key === 'Escape')
+      ) {
+        return;
+      }
+      const raw = e.target;
+      const el = raw instanceof Element ? raw : (raw as Node | null)?.parentElement;
       if (el?.closest('video, [data-music-toggle="true"]') || busy) return;
+      s.gestureStart = true;
       busy = true;
       void playSong(false, true).then((ok) => {
         busy = false;
@@ -321,7 +398,7 @@ export function useBackgroundAudio({
       arm();
     } else if (!s.gestureStart) {
       void playSong(false, false).then((ok) => {
-        if (!dead && !ok && !s.userPaused && !s.missing) {
+        if (!dead && !ok && !s.userPaused && !s.missing && !s.gestureStart) {
           setPromptTap(true);
           arm();
         }
@@ -336,8 +413,8 @@ export function useBackgroundAudio({
 
   useEffect(() => {
     const onPlay = (e: Event) => {
-      if (!(e.target instanceof HTMLVideoElement) || e.target.muted) return;
-      if (audioRef.current && !audioRef.current.paused) {
+      if (!(e.target instanceof HTMLVideoElement) || e.target.muted || e.target.volume === 0) return;
+      if (audioRef.current && (!audioRef.current.paused || st.current.starting)) {
         st.current.byVideo = true;
         pauseSong();
       }
@@ -346,21 +423,35 @@ export function useBackgroundAudio({
       if (e.type !== 'video-unmount' && !(e.target instanceof HTMLVideoElement)) return;
       if (st.current.byVideo && !st.current.userPaused) {
         st.current.byVideo = false;
-        if (document.hidden || document.visibilityState !== 'visible') {
+        if (document.hidden || document.visibilityState !== 'visible' || !document.hasFocus()) {
           st.current.byBg = true;
           return;
         }
-        void playSong(false, true);
+        void playSong(false, e.type !== 'ended').then((ok) => {
+          if (!ok && !st.current.userPaused && !st.current.byBg && !st.current.missing) {
+            setPromptTap(true);
+          }
+        });
+      }
+    };
+    const onVolume = (e: Event) => {
+      if (!(e.target instanceof HTMLVideoElement) || e.target.paused) return;
+      if (e.target.muted || e.target.volume === 0) {
+        onStop(e);
+      } else {
+        onPlay(e);
       }
     };
     document.addEventListener('play', onPlay, true);
     document.addEventListener('pause', onStop, true);
     document.addEventListener('ended', onStop, true);
+    document.addEventListener('volumechange', onVolume, true);
     window.addEventListener('video-unmount', onStop);
     return () => {
       document.removeEventListener('play', onPlay, true);
       document.removeEventListener('pause', onStop, true);
       document.removeEventListener('ended', onStop, true);
+      document.removeEventListener('volumechange', onVolume, true);
       window.removeEventListener('video-unmount', onStop);
     };
   }, [pauseSong, playSong]);
@@ -407,8 +498,9 @@ export function useBackgroundAudio({
       return;
     }
     s.userPaused = false;
+    s.gestureStart = true;
     setPromptTap(false);
-    if (s.missing) {
+    if (s.missing || audioRef.current?.error) {
       s.missing = false;
       audioRef.current?.load();
     }
@@ -433,6 +525,8 @@ export function useBackgroundAudio({
       setProgress(d > 0 ? Math.min(1, e.currentTarget.currentTime / d) : 0);
     },
     onAudioError: () => {
+      st.current.opId += 1;
+      st.current.starting = false;
       st.current.missing = true;
       stopFade();
       setPlaying(false);

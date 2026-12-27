@@ -54,7 +54,7 @@ describe('download functionality', () => {
       expect(ok).toBe(true);
       expect(clicks).toEqual([{ href: 'blob:mock-url', download: 'yunn.jpg' }]);
       expect(revoked).toEqual([]);
-      const revokeJob = scheduled.find((s) => s.ms === 15000);
+      const revokeJob = scheduled.find((s) => s.ms === 60000);
       expect(revokeJob).toBeDefined();
       revokeJob?.fn();
       expect(revoked).toEqual(['blob:mock-url']);
@@ -63,7 +63,7 @@ describe('download functionality', () => {
     }
   });
 
-  it('saveFile falls back to direct URL when fetch fails', async () => {
+  it('saveFile returns false without direct link fallback on HTTP 404, and falls back on network error', async () => {
     const clicks: Array<{ href: string; download: string }> = [];
     const origCreate = dom.win.document.createElement.bind(dom.win.document);
     dom.win.document.createElement = ((tag: string) => {
@@ -76,12 +76,19 @@ describe('download functionality', () => {
 
     globalThis.fetch = (async () => new Response(null, { status: 404 })) as typeof fetch;
 
-    const ok = await saveFile('assets/photo-yunn.jpg', 'yunn.jpg');
-    expect(ok).toBe(false);
+    const ok404 = await saveFile('assets/photo-yunn.jpg', 'yunn.jpg');
+    expect(ok404).toBe(false);
+    expect(clicks).toEqual([]);
+
+    globalThis.fetch = (async () => {
+      throw new TypeError('network error');
+    }) as unknown as typeof fetch;
+    const okNet = await saveFile('assets/photo-yunn.jpg', 'yunn.jpg');
+    expect(okNet).toBe(false);
     expect(clicks).toEqual([{ href: 'assets/photo-yunn.jpg', download: 'yunn.jpg' }]);
   });
 
-  it('saveFiles downloads multiple items sequentially', async () => {
+  it('saveFiles downloads multiple items sequentially and aborts cleanly on AbortSignal', async () => {
     const downloads: string[] = [];
     const origCreate = dom.win.document.createElement.bind(dom.win.document);
     dom.win.document.createElement = ((tag: string) => {
@@ -91,7 +98,10 @@ describe('download functionality', () => {
       }
       return el;
     }) as typeof dom.win.document.createElement;
-    globalThis.fetch = (async () => new Response(null, { status: 500 })) as typeof fetch;
+    globalThis.fetch = (async () =>
+      new Response(new Blob(['img'], { type: 'image/jpeg' }), { status: 200 })) as typeof fetch;
+    URL.createObjectURL = () => 'blob:ok';
+    URL.revokeObjectURL = () => {};
 
     const ok = await saveFiles(
       [
@@ -100,7 +110,13 @@ describe('download functionality', () => {
       ],
       1,
     );
-    expect(ok).toBe(false);
+    expect(ok).toBe(true);
+    expect(downloads).toEqual(['a.jpg', 'b.jpg']);
+
+    const ac = new AbortController();
+    ac.abort();
+    const aborted = await saveFiles([{ url: 'c.jpg', filename: 'c.jpg' }], 1, ac.signal);
+    expect(aborted).toBe(false);
     expect(downloads).toEqual(['a.jpg', 'b.jpg']);
   });
 

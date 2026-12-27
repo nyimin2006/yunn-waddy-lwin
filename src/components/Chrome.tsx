@@ -72,9 +72,12 @@ export function TopBar({
     sync();
     window.addEventListener('scroll', sync, { passive: true });
     window.addEventListener('resize', sync, { passive: true });
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(sync) : null;
+    ro?.observe(document.body);
     return () => {
       window.removeEventListener('scroll', sync);
       window.removeEventListener('resize', sync);
+      ro?.disconnect();
     };
   }, [tab]);
 
@@ -88,9 +91,9 @@ export function TopBar({
           type="button"
           onClick={() => onTab('drawings')}
           aria-label="Home"
-          className="hidden h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--rose-line)] bg-[var(--tint)] text-[var(--rose-lt)] shadow-[0_0_16px_rgba(228,99,129,0.22)] transition duration-200 hover:scale-110 hover:bg-[var(--rose)] hover:text-white sm:flex sm:h-9 sm:w-9"
+          className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--rose-line)] bg-[var(--tint)] text-[var(--rose-lt)] shadow-[0_0_16px_rgba(228,99,129,0.22)] transition duration-200 hover:scale-110 hover:bg-[var(--rose)] hover:text-white sm:flex"
         >
-          <Heart className="h-3.5 w-3.5 fill-current sm:h-4 sm:w-4" />
+          <Heart className="h-4 w-4 fill-current" />
         </button>
 
         <div className="nav-dock flex items-center gap-0.5 rounded-full p-0.5 sm:gap-1.5 sm:p-1">
@@ -102,7 +105,7 @@ export function TopBar({
                 type="button"
                 aria-current={on ? 'page' : undefined}
                 onClick={() => onTab(item.id)}
-                className={`whitespace-nowrap rounded-full px-1.5 py-1 text-[0.68rem] font-semibold tracking-[0.02em] transition duration-200 min-[380px]:px-2.5 min-[380px]:py-1.5 min-[380px]:text-[0.76rem] sm:px-4 sm:py-1.5 sm:text-[0.84rem] sm:tracking-[0.03em] ${
+                className={`whitespace-nowrap rounded-full px-1.5 py-1.5 text-[0.68rem] font-semibold tracking-[0.02em] transition duration-200 min-[380px]:px-2.5 min-[380px]:text-[0.76rem] sm:px-4 sm:text-[0.84rem] sm:tracking-[0.03em] ${
                   on
                     ? 'nav-active'
                     : 'text-[var(--ink-2)] hover:bg-[var(--tint)] hover:text-[var(--ink)]'
@@ -117,8 +120,7 @@ export function TopBar({
         <button
           type="button"
           onClick={onDateTap}
-          aria-label="03.11.2026"
-          className="inline-flex shrink-0 cursor-pointer select-none items-center whitespace-nowrap rounded-full border border-[var(--gold-line)] bg-[var(--soft)] px-1.5 py-0.5 font-serif text-[0.66rem] font-medium italic tracking-[0.04em] text-[var(--gold)] transition hover:border-[var(--rose-line)] active:scale-95 min-[380px]:px-2 min-[380px]:text-[0.72rem] sm:px-3.5 sm:py-1 sm:text-[0.94rem] sm:tracking-[0.06em]"
+          className="inline-flex shrink-0 select-none items-center whitespace-nowrap rounded-full border border-[var(--gold-line)] bg-[var(--soft)] px-1.5 py-1.5 font-serif text-[0.66rem] font-medium italic tracking-[0.04em] text-[var(--gold)] transition hover:border-[var(--rose-line)] active:scale-95 min-[380px]:px-2 min-[380px]:text-[0.72rem] sm:px-3.5 sm:py-1 sm:text-[0.94rem] sm:tracking-[0.06em]"
         >
           03.11.2026
         </button>
@@ -165,7 +167,7 @@ export function Corners() {
 
 export function PageFooter() {
   return (
-    <footer className="relative pt-8 text-center text-[0.86rem] text-[var(--muted)]">
+    <footer className="relative z-[2] mx-auto max-w-[920px] px-3.5 pb-28 pt-8 text-center sm:px-6 sm:pb-20">
       <div
         aria-hidden="true"
         className="mx-auto mb-7 h-[1px] w-full max-w-[440px] bg-[linear-gradient(90deg,transparent,var(--gold-line),transparent)]"

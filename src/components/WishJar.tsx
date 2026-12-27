@@ -18,16 +18,20 @@ function shuffleWishes(avoidIdx?: number) {
 
 export function WishJar() {
   const [shown, setShown] = useState<{ idx: number; draws: number } | null>(null);
-  const bagRef = useRef<number[]>([]);
+  const bagRef = useRef<{ queue: number[]; lastIdx?: number }>({ queue: [] });
+
+  if (wishes.length === 0) return null;
 
   function drawWish(e: React.MouseEvent<HTMLButtonElement>) {
     e.stopPropagation();
+    if (wishes.length === 0) return;
     const r = e.currentTarget.getBoundingClientRect();
     burstHearts(r.left + r.width / 2, r.top + r.height / 2, 8);
-    if (bagRef.current.length === 0) {
-      bagRef.current = shuffleWishes(shown?.idx);
+    if (bagRef.current.queue.length === 0) {
+      bagRef.current.queue = shuffleWishes(bagRef.current.lastIdx);
     }
-    const next = bagRef.current.shift() ?? 0;
+    const next = bagRef.current.queue.shift() ?? 0;
+    bagRef.current.lastIdx = next;
     setShown((prev) => ({ idx: next, draws: (prev?.draws ?? 0) + 1 }));
   }
 
@@ -42,23 +46,29 @@ export function WishJar() {
           Wishes for Australia
         </h3>
 
-        {!current ? (
-          <p className="mx-auto mb-6 max-w-[460px] font-serif text-[1.12rem] italic leading-[1.65] text-[var(--ink-2)]">
-            Whenever you miss home or just want a small note, pull a wish from the jar.
-          </p>
-        ) : (
-          <div key={shown?.draws} className="wish-in mx-auto mb-6 max-w-[540px]">
-            <span className="mb-3 inline-block rounded-full border border-[var(--gold-line)] bg-[var(--tint)] px-3 py-0.5 text-[0.72rem] font-semibold uppercase tracking-[0.14em] text-[var(--gold)]">
-              {current.tag}
-            </span>
-            <p className="font-serif text-[clamp(1.1rem,2vw,1.32rem)] italic leading-[1.65] text-[var(--ink-hi)]">
-              &ldquo;{current.text}&rdquo;
+        <div
+          aria-live="polite"
+          aria-atomic="true"
+          className="mb-6 flex min-h-[210px] flex-col items-center justify-center sm:min-h-[184px]"
+        >
+          {!current ? (
+            <p className="mx-auto max-w-[460px] font-serif text-[1.12rem] italic leading-[1.65] text-[var(--ink-2)]">
+              Whenever you miss home or just want a small note, pull a wish from the jar.
             </p>
-            <span className="mt-2.5 block text-[0.74rem] font-medium tracking-[0.06em] text-[var(--muted)]">
-              Wish {stepNum} of {wishes.length}
-            </span>
-          </div>
-        )}
+          ) : (
+            <div key={shown?.draws} className="wish-in mx-auto max-w-[540px]">
+              <span className="mb-3 inline-block rounded-full border border-[var(--gold-line)] bg-[var(--tint)] px-3 py-0.5 text-[0.72rem] font-semibold uppercase tracking-[0.14em] text-[var(--gold)]">
+                {current.tag}
+              </span>
+              <p className="font-serif text-[clamp(1.1rem,2vw,1.32rem)] italic leading-[1.65] text-[var(--ink-hi)]">
+                &ldquo;{current.text}&rdquo;
+              </p>
+              <span className="mt-2.5 block text-[0.74rem] font-medium tracking-[0.06em] text-[var(--muted)]">
+                Wish {stepNum} of {wishes.length}
+              </span>
+            </div>
+          )}
+        </div>
 
         <button
           type="button"

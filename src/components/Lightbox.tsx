@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Download, X, ZoomIn, ZoomOut } from 'lucide-react';
-import { clampPan, saveFile, trapDialogTab } from '../lib';
+import { clampPan, lockBodyScroll, saveFile, trapDialogTab } from '../lib';
 import type { Photo } from '../lib';
 
 type LightboxProps = {
@@ -26,24 +26,41 @@ export function Lightbox({ open, items, index, onClose, onIndex, onNotify }: Lig
   const [scale, setScale] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [dragging, setDragging] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   const multi = items.length > 1;
   const idx = items.length > 0 ? ((index % items.length) + items.length) % items.length : 0;
   const item = items[idx];
+  const active = open && Boolean(item);
 
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const closeRef = useRef<HTMLButtonElement | null>(null);
-  const lastFocusRef = useRef<HTMLElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
-  const touchX = useRef<number | null>(null);
+  const scaleRef = useRef(1);
+  const panRef = useRef({ x: 0, y: 0 });
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const pinchRef = useRef<{ dist: number; base: number } | null>(null);
   const dragRef = useRef<{ startX: number; startY: number; baseX: number; baseY: number } | null>(
     null,
   );
   const lastTapRef = useRef({ time: 0, x: 0, y: 0 });
   const lastTouchZoomRef = useRef(0);
+  const savingRef = useRef(false);
+
+  const setScaleSync = useCallback((next: number) => {
+    scaleRef.current = next;
+    setScale(next);
+  }, []);
+
+  const setPanSync = useCallback((next: { x: number; y: number }) => {
+    panRef.current = next;
+    setPan(next);
+  }, []);
 
   const resetZoom = useCallback(() => {
+    scaleRef.current = 1;
+    panRef.current = { x: 0, y: 0 };
+    lastTapRef.current = { time: 0, x: 0, y: 0 };
     setScale(1);
     setPan({ x: 0, y: 0 });
     setDragging(false);
@@ -59,36 +76,58 @@ export function Lightbox({ open, items, index, onClose, onIndex, onNotify }: Lig
   const resetAndChange = useCallback(
     (next: number) => {
       resetZoom();
-      onIndex(next);
+      if (items.length > 0) {
+        onIndex(((next % items.length) + items.length) % items.length);
+      }
     },
-    [onIndex, resetZoom],
+    [items.length, onIndex, resetZoom],
   );
 
   useEffect(() => {
-    if (!open) return;
-    const active = document.activeElement as HTMLElement | null;
-    lastFocusRef.current = active && active !== document.body ? active : null;
-    closeRef.current?.focus();
-    return () => lastFocusRef.current?.focus();
-  }, [open]);
+    let alive = true;
+    queueMicrotask(() => {
+      if (alive) resetZoom();
+    });
+    return () => {
+      alive = false;
+    };
+  }, [open, idx, item?.src, resetZoom]);
 
   useEffect(() => {
-    if (!open) return;
-    document.body.style.overflow = 'hidden';
+    if (!active) return;
+    closeRef.current?.focus();
+    return lockBodyScroll();
+  }, [active]);
+
+  useEffect(() => {
+    if (!active) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Tab') trapDialogTab(e, dialogRef.current);
       if (e.key === 'Escape') resetAndClose();
-      if (multi && e.key === 'ArrowLeft') resetAndChange(idx - 1);
-      if (multi && e.key === 'ArrowRight') resetAndChange(idx + 1);
+      if (multi && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          resetAndChange(idx - 1);
+        } else if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          resetAndChange(idx + 1);
+        }
+      }
+    };
+    const onResize = () => {
+      const el = stageRef.current;
+      if (!el || scaleRef.current <= 1.05) return;
+      setPanSync(clampPan(panRef.current.x, panRef.current.y, scaleRef.current, el.clientWidth, el.clientHeight));
     };
     document.addEventListener('keydown', onKey);
+    window.addEventListener('resize', onResize, { passive: true });
     return () => {
-      document.body.style.overflow = '';
       document.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', onResize);
     };
-  }, [open, multi, idx, resetAndClose, resetAndChange]);
+  }, [active, multi, idx, resetAndClose, resetAndChange, setPanSync]);
 
-  if (!open || !item) return null;
+  if (!active || !item) return null;
 
   const zoomed = scale > 1.05;
 
@@ -98,12 +137,19 @@ export function Lightbox({ open, items, index, onClose, onIndex, onNotify }: Lig
   }
 
   function toggleZoom() {
-    if (zoomed) {
+    if (scaleRef.current > 1.05) {
       resetZoom();
     } else {
-      setScale(2);
-      setPan({ x: 0, y: 0 });
+      setScaleSync(2);
+      setPanSync({ x: 0, y: 0 });
     }
+  }
+
+  function clearGestures() {
+    pinchRef.current = null;
+    dragRef.current = null;
+    touchStartRef.current = null;
+    setDragging(false);
   }
 
   return (
@@ -119,14 +165,11 @@ export function Lightbox({ open, items, index, onClose, onIndex, onNotify }: Lig
         onClick={resetAndClose}
       />
 
-      <div className="pointer-events-none relative z-[2] flex max-h-[90vh] w-full max-w-[min(98vw,1040px)] items-center justify-center gap-1.5 sm:gap-4">
+      <div className="pointer-events-none relative z-[2] flex max-h-[90dvh] w-full max-w-[min(98vw,1040px)] items-center justify-center gap-1.5 sm:gap-4">
         {multi && (
           <button
             type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              resetAndChange(idx - 1);
-            }}
+            onClick={() => resetAndChange(idx - 1)}
             aria-label="Previous photo"
             className={arrowCls}
           >
@@ -135,7 +178,7 @@ export function Lightbox({ open, items, index, onClose, onIndex, onNotify }: Lig
         )}
 
         <div
-          className={`pointer-events-auto pop-in relative flex max-h-[90vh] w-full max-w-[96vw] min-w-0 flex-col items-center gap-3 rounded-2xl border border-[var(--rose-line)] bg-[var(--card)] p-2 shadow-[var(--shadow)] sm:w-auto sm:gap-3.5 sm:p-3 ${
+          className={`pointer-events-auto pop-in relative flex max-h-[90dvh] w-full max-w-[96vw] min-w-0 flex-col items-center gap-2 rounded-2xl border border-[var(--rose-line)] bg-[var(--card)] p-2 shadow-[var(--shadow)] sm:w-auto sm:gap-3.5 sm:p-3 ${
             zoomed ? 'touch-none' : 'touch-pan-y'
           } ${
             multi
@@ -143,24 +186,27 @@ export function Lightbox({ open, items, index, onClose, onIndex, onNotify }: Lig
               : 'sm:max-w-[min(92vw,680px)]'
           }`}
         >
-          <button
-            ref={closeRef}
-            type="button"
-            onClick={resetAndClose}
-            aria-label="Close"
-            className="absolute right-2 top-2 z-[5] flex h-10 w-10 items-center justify-center rounded-full border border-[var(--rose-line)] bg-[var(--rose-dark)] text-white transition hover:bg-[var(--rose)] sm:-right-3.5 sm:-top-3.5"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <div className="flex w-full justify-end sm:contents">
+            <button
+              ref={closeRef}
+              type="button"
+              onClick={resetAndClose}
+              aria-label="Close"
+              className="z-[5] flex h-9 w-9 items-center justify-center rounded-full border border-[var(--rose-line)] bg-[var(--rose-dark)] text-white transition hover:bg-[var(--rose)] sm:absolute sm:-right-3.5 sm:-top-3.5 sm:h-10 sm:w-10"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
 
           <div
             ref={stageRef}
             onTouchStart={(e) => {
               if (e.touches.length === 2) {
-                pinchRef.current = { dist: touchDist(e.touches), base: scale };
+                pinchRef.current = { dist: touchDist(e.touches), base: scaleRef.current };
                 dragRef.current = null;
-                touchX.current = null;
-                setDragging(false);
+                touchStartRef.current = null;
+                lastTapRef.current = { time: 0, x: 0, y: 0 };
+                setDragging(true);
                 return;
               }
               if (e.touches.length === 1) {
@@ -172,22 +218,22 @@ export function Lightbox({ open, items, index, onClose, onIndex, onNotify }: Lig
                   lastTouchZoomRef.current = now;
                   toggleZoom();
                   lastTapRef.current = { time: 0, x: 0, y: 0 };
-                  touchX.current = null;
+                  touchStartRef.current = null;
                   dragRef.current = null;
                   return;
                 }
                 lastTapRef.current = { time: now, x: t?.clientX ?? 0, y: t?.clientY ?? 0 };
-                if (zoomed && t) {
+                if (scaleRef.current > 1.05 && t) {
                   dragRef.current = {
                     startX: t.clientX,
                     startY: t.clientY,
-                    baseX: pan.x,
-                    baseY: pan.y,
+                    baseX: panRef.current.x,
+                    baseY: panRef.current.y,
                   };
                   setDragging(true);
-                  touchX.current = null;
+                  touchStartRef.current = null;
                 } else {
-                  touchX.current = multi ? (t?.clientX ?? null) : null;
+                  touchStartRef.current = multi && t ? { x: t.clientX, y: t.clientY } : null;
                 }
               }
             }}
@@ -195,62 +241,94 @@ export function Lightbox({ open, items, index, onClose, onIndex, onNotify }: Lig
               if (e.touches.length === 2 && pinchRef.current) {
                 const ratio = touchDist(e.touches) / Math.max(1, pinchRef.current.dist);
                 const next = Number(Math.min(2.5, Math.max(1, pinchRef.current.base * ratio)).toFixed(2));
-                setScale(next);
-                setPan((p) => boundPan(p.x, p.y, next));
+                setScaleSync(next);
+                setPanSync(boundPan(panRef.current.x, panRef.current.y, next));
                 return;
               }
-              if (e.touches.length === 1 && zoomed && dragRef.current) {
-                const t = e.touches[0];
-                if (!t) return;
+              const t = e.touches[0];
+              if (!t) return;
+              if (
+                lastTapRef.current.time > 0 &&
+                Math.hypot(t.clientX - lastTapRef.current.x, t.clientY - lastTapRef.current.y) > 10
+              ) {
+                lastTapRef.current = { time: 0, x: 0, y: 0 };
+              }
+              if (e.touches.length === 1 && scaleRef.current > 1.05 && dragRef.current) {
                 const dx = t.clientX - dragRef.current.startX;
                 const dy = t.clientY - dragRef.current.startY;
-                setPan(boundPan(dragRef.current.baseX + dx, dragRef.current.baseY + dy, scale));
+                setPanSync(
+                  boundPan(dragRef.current.baseX + dx, dragRef.current.baseY + dy, scaleRef.current),
+                );
               }
             }}
             onTouchEnd={(e) => {
               if (e.touches.length < 2) pinchRef.current = null;
+              if (e.touches.length === 1 && scaleRef.current > 1.05) {
+                const rem = e.touches[0];
+                if (rem) {
+                  dragRef.current = {
+                    startX: rem.clientX,
+                    startY: rem.clientY,
+                    baseX: panRef.current.x,
+                    baseY: panRef.current.y,
+                  };
+                  setDragging(true);
+                }
+                touchStartRef.current = null;
+                return;
+              }
               if (e.touches.length === 0) {
                 dragRef.current = null;
                 setDragging(false);
+                if (scaleRef.current <= 1.05 && scaleRef.current !== 1) {
+                  setScaleSync(1);
+                  setPanSync({ x: 0, y: 0 });
+                }
               }
-              if (!multi || zoomed || touchX.current === null) {
-                touchX.current = null;
+              if (!multi || scaleRef.current > 1.05 || !touchStartRef.current) {
+                touchStartRef.current = null;
                 return;
               }
-              const endX = e.changedTouches[0]?.clientX;
-              const dx = endX !== undefined ? endX - touchX.current : 0;
-              touchX.current = null;
-              if (Math.abs(dx) >= 40) resetAndChange(idx + (dx < 0 ? 1 : -1));
+              const start = touchStartRef.current;
+              touchStartRef.current = null;
+              const t = e.changedTouches[0];
+              if (!t) return;
+              const dx = t.clientX - start.x;
+              const dy = t.clientY - start.y;
+              if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy)) {
+                resetAndChange(idx + (dx < 0 ? 1 : -1));
+              }
             }}
+            onTouchCancel={clearGestures}
             onPointerDown={(e) => {
-              if (!zoomed || e.pointerType === 'touch' || e.button !== 0) return;
-              e.currentTarget.setPointerCapture(e.pointerId);
+              if (scaleRef.current <= 1.05 || e.pointerType === 'touch' || e.button !== 0) return;
+              try {
+                e.currentTarget.setPointerCapture?.(e.pointerId);
+              } catch {}
               dragRef.current = {
                 startX: e.clientX,
                 startY: e.clientY,
-                baseX: pan.x,
-                baseY: pan.y,
+                baseX: panRef.current.x,
+                baseY: panRef.current.y,
               };
               setDragging(true);
             }}
             onPointerMove={(e) => {
-              if (!zoomed || e.pointerType === 'touch' || !dragRef.current) return;
+              if (scaleRef.current <= 1.05 || e.pointerType === 'touch' || !dragRef.current) return;
               const dx = e.clientX - dragRef.current.startX;
               const dy = e.clientY - dragRef.current.startY;
-              setPan(boundPan(dragRef.current.baseX + dx, dragRef.current.baseY + dy, scale));
+              setPanSync(
+                boundPan(dragRef.current.baseX + dx, dragRef.current.baseY + dy, scaleRef.current),
+              );
             }}
             onPointerUp={(e) => {
               if (e.pointerType === 'touch') return;
               dragRef.current = null;
               setDragging(false);
             }}
-            onPointerCancel={() => {
-              dragRef.current = null;
-              setDragging(false);
-            }}
-            className={`flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-[10px] ${
-              multi ? 'max-h-[calc(84vh-74px)]' : 'max-h-[calc(82vh-70px)]'
-            }`}
+            onPointerCancel={clearGestures}
+            onLostPointerCapture={clearGestures}
+            className="flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-[10px]"
           >
             <img
               src={item.previewSrc ?? item.src}
@@ -264,11 +342,11 @@ export function Lightbox({ open, items, index, onClose, onIndex, onNotify }: Lig
                 transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${scale})`,
                 transformOrigin: 'center center',
               }}
-              className={`block max-w-full touch-none select-none rounded-[10px] object-contain ${
+              className={`block max-h-full max-w-full touch-none select-none rounded-[10px] object-contain ${
                 dragging ? '' : 'transition-transform duration-150'
               } ${
                 zoomed ? (dragging ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-zoom-in'
-              } ${multi ? 'max-h-[calc(84vh-74px)]' : 'max-h-[calc(82vh-70px)]'}`}
+              }`}
             />
           </div>
 
@@ -277,24 +355,18 @@ export function Lightbox({ open, items, index, onClose, onIndex, onNotify }: Lig
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    resetAndChange(idx - 1);
-                  }}
+                  onClick={() => resetAndChange(idx - 1)}
                   aria-label="Previous photo"
                   className={mobArrowCls}
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
-                <span className="rounded-full border border-[var(--line)] bg-[var(--soft)] px-3 py-1 text-[0.76rem] font-semibold tracking-[0.06em] text-[var(--blush)]">
+                <span className="whitespace-nowrap rounded-full border border-[var(--line)] bg-[var(--soft)] px-3 py-1 text-[0.76rem] font-semibold tracking-[0.06em] text-[var(--blush)]">
                   {idx + 1} / {items.length}
                 </span>
                 <button
                   type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    resetAndChange(idx + 1);
-                  }}
+                  onClick={() => resetAndChange(idx + 1)}
                   aria-label="Next photo"
                   className={mobArrowCls}
                 >
@@ -304,28 +376,34 @@ export function Lightbox({ open, items, index, onClose, onIndex, onNotify }: Lig
             )}
             <button
               type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                toggleZoom();
-              }}
+              onClick={toggleZoom}
               aria-label={zoomed ? 'Zoom out' : 'Zoom in'}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--rose-line)] bg-[var(--soft)] px-3 py-1.5 text-[0.78rem] font-semibold text-[var(--blush)] transition hover:bg-[var(--tint-2)] sm:px-3.5 sm:py-2 sm:text-[0.84rem]"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--rose-line)] bg-[var(--soft)] px-3 py-1.5 text-[0.78rem] font-semibold text-[var(--blush)] transition hover:bg-[var(--tint-2)] sm:px-3.5 sm:py-2 sm:text-[0.84rem]"
             >
               {zoomed ? <ZoomOut className="h-3.5 w-3.5" /> : <ZoomIn className="h-3.5 w-3.5" />}
               <span>{zoomed ? '1x' : '2x'}</span>
             </button>
             <button
               type="button"
-              onClick={async (e) => {
-                e.stopPropagation();
-                const ok = await saveFile(item.src, item.downloadName);
-                onNotify(ok ? `Saved ${item.downloadName} ♥` : "If it didn't save, please try again");
+              disabled={saving}
+              onClick={async () => {
+                if (savingRef.current) return;
+                savingRef.current = true;
+                setSaving(true);
+                try {
+                  const ok = await saveFile(item.src, item.downloadName);
+                  onNotify(ok ? `Saved ${item.downloadName} ♥` : "If it didn't save, please try again");
+                } finally {
+                  savingRef.current = false;
+                  setSaving(false);
+                }
               }}
-              className="rose-primary px-3.5 py-1.5 text-[0.78rem] sm:px-5 sm:py-2 sm:text-[0.86rem]"
+              className="rose-primary whitespace-nowrap px-3.5 py-1.5 text-[0.78rem] disabled:opacity-60 sm:px-5 sm:py-2 sm:text-[0.86rem]"
             >
               <Download className="h-4 w-4" />
               <span>
-                Download<span className="hidden sm:inline"> High Quality</span>
+                {saving ? 'Saving...' : 'Download'}
+                {!saving && <span className="hidden sm:inline"> High Quality</span>}
               </span>
             </button>
           </div>
@@ -334,10 +412,7 @@ export function Lightbox({ open, items, index, onClose, onIndex, onNotify }: Lig
         {multi && (
           <button
             type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              resetAndChange(idx + 1);
-            }}
+            onClick={() => resetAndChange(idx + 1)}
             aria-label="Next photo"
             className={arrowCls}
           >

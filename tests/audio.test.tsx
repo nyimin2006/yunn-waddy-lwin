@@ -260,4 +260,98 @@ describe('audio state transitions', () => {
       (dom.win.window as unknown as { AudioContext?: unknown }).AudioContext = origAC;
     }
   });
+
+  it('cancels in-flight resume if blur fires mid-350ms AudioContext.resume()', async () => {
+    const origAC = (dom.win.window as unknown as { AudioContext?: unknown }).AudioContext;
+    let ctxState: 'suspended' | 'running' = 'suspended';
+
+    class MockAudioContext {
+      currentTime = 0;
+      destination = {};
+      get state() {
+        return ctxState;
+      }
+      createMediaElementSource() {
+        return { connect: () => {} };
+      }
+      createGain() {
+        return {
+          gain: {
+            value: 0,
+            cancelScheduledValues: () => {},
+            setValueAtTime: () => {},
+            exponentialRampToValueAtTime: () => {},
+          },
+          connect: () => {},
+        };
+      }
+      resume() {
+        return new Promise<void>((resolve) => {
+          setTimeout(() => {
+            ctxState = 'running';
+            resolve();
+          }, 80);
+        });
+      }
+      suspend() {
+        ctxState = 'suspended';
+        return Promise.resolve();
+      }
+      close() {
+        return Promise.resolve();
+      }
+    }
+
+    (dom.win.window as unknown as { AudioContext?: unknown }).AudioContext = MockAudioContext;
+
+    try {
+      const ref = createRef<MusicBarHandle>();
+      await act(async () => {
+        root.render(<MusicBar ref={ref} onNotify={() => {}} waitForEnter />);
+      });
+      const audio = container.querySelector('audio') as HTMLAudioElement;
+      mockAudioElement(audio);
+
+      await act(async () => {
+        ref.current?.start();
+        await new Promise((r) => setTimeout(r, 110));
+      });
+      expect(audio.paused).toBe(false);
+
+      await act(async () => {
+        dom.win.window.dispatchEvent(new dom.win.Event('blur') as unknown as Event);
+      });
+      await act(async () => {
+        dom.win.window.dispatchEvent(new dom.win.Event('focus') as unknown as Event);
+        await new Promise((r) => setTimeout(r, 20));
+        dom.win.window.dispatchEvent(new dom.win.Event('blur') as unknown as Event);
+        await new Promise((r) => setTimeout(r, 100));
+      });
+      expect(audio.paused).toBe(true);
+    } finally {
+      (dom.win.window as unknown as { AudioContext?: unknown }).AudioContext = origAC;
+    }
+  });
+
+  it('ducks audio when a muted playing video is unmuted via volumechange', async () => {
+    const ref = createRef<MusicBarHandle>();
+    await act(async () => {
+      root.render(<MusicBar ref={ref} onNotify={() => {}} waitForEnter />);
+    });
+    const audio = container.querySelector('audio') as HTMLAudioElement;
+    mockAudioElement(audio);
+    await act(async () => ref.current?.start());
+    expect(audio.paused).toBe(false);
+
+    const video = dom.win.document.createElement('video');
+    video.muted = true;
+    Object.defineProperty(video, 'paused', { get: () => false, configurable: true });
+    dom.win.document.body.appendChild(video);
+
+    await act(async () => {
+      video.muted = false;
+      video.dispatchEvent(new dom.win.Event('volumechange', { bubbles: false }) as unknown as Event);
+    });
+    expect(audio.paused).toBe(true);
+  });
 });

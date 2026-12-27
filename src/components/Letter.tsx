@@ -14,15 +14,16 @@ export function Letter({ onTab }: { onTab: (t: Tab) => void }) {
   const [open, setOpen] = useState(false);
   const [sigFailed, setSigFailed] = useState(false);
   const sealRef = useRef<HTMLDivElement | null>(null);
+  const paperRef = useRef<HTMLElement | null>(null);
 
   function openLetter() {
     if (open) return;
     if (sealRef.current) {
       const r = sealRef.current.getBoundingClientRect();
       burstHearts(r.left + r.width / 2, r.top + r.height / 2, 18);
-      if (document.activeElement === sealRef.current) sealRef.current.blur();
     }
     setOpen(true);
+    requestAnimationFrame(() => paperRef.current?.focus({ preventScroll: true }));
   }
 
   return (
@@ -87,9 +88,9 @@ export function Letter({ onTab }: { onTab: (t: Tab) => void }) {
             <Heart className="h-6 w-6 fill-current text-[#f9eff2]" />
           </div>
 
-          <div className="paper-slot">
+          <div inert={!open} aria-hidden={!open} className="paper-slot">
             <div className="paper-inner">
-              <article className="paper">
+              <article ref={paperRef} tabIndex={-1} className="paper focus:outline-none">
                 <Corners />
                 <div className="relative z-[1]">
                   <div className="ink-line mb-2 text-right" style={inkDelay('0.98s')}>
@@ -112,6 +113,7 @@ export function Letter({ onTab }: { onTab: (t: Tab) => void }) {
 
                 <div className="flex flex-col space-y-4 text-[var(--ink)]">
                   <p
+                    lang="my"
                     className="ink-line font-myanmar text-[0.94rem] leading-[1.9] text-[var(--ink)] sm:text-[1rem]"
                     style={inkDelay('1.20s')}
                   >
@@ -133,6 +135,7 @@ export function Letter({ onTab }: { onTab: (t: Tab) => void }) {
                   </p>
 
                   <p
+                    lang="my"
                     className="ink-line font-myanmar text-[0.94rem] leading-[1.9] text-[var(--ink)] sm:text-[1rem]"
                     style={inkDelay('1.62s')}
                   >
@@ -143,7 +146,7 @@ export function Letter({ onTab }: { onTab: (t: Tab) => void }) {
                     className="ink-line rounded-xl border border-dashed border-[var(--rose-line)] bg-[var(--tint)] px-3.5 py-4 text-center"
                     style={inkDelay('1.76s')}
                   >
-                    <p className="mb-1 font-myanmar text-[1.06rem] font-semibold text-[var(--blush)]">
+                    <p lang="my" className="mb-1 font-myanmar text-[1.06rem] font-semibold text-[var(--blush)]">
                       {letter.farewellMyanmar}
                     </p>
                     <p className="font-serif text-[1.16rem] italic text-[var(--ink-en)]">
@@ -217,7 +220,7 @@ export function Letter({ onTab }: { onTab: (t: Tab) => void }) {
               type="button"
               onClick={() => {
                 setOpen(false);
-                requestAnimationFrame(() => sealRef.current?.focus());
+                requestAnimationFrame(() => sealRef.current?.focus({ preventScroll: true }));
               }}
               className="inline-flex items-center gap-2 rounded-full border border-[var(--rose-line)] bg-[var(--soft)] px-5 py-2.5 text-[0.86rem] font-semibold text-[var(--ink-2)] transition hover:bg-[var(--tint-2)] hover:text-[var(--ink)]"
             >

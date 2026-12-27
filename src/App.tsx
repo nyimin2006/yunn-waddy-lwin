@@ -21,6 +21,11 @@ function tabFromHash(h: string): Tab {
   return 'drawings';
 }
 
+function scrollTop() {
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+}
+
 export function App() {
   const [tab, setTab] = useState<Tab>(() => tabFromHash(window.location.hash));
   const [theme, setTheme] = useState<Theme>(() => readTheme());
@@ -42,15 +47,15 @@ export function App() {
   const ignoringPopRef = useRef(false);
   const tabRef = useRef(tab);
   const lbTriggerRef = useRef<HTMLElement | null>(null);
-  const prevLbOpenRef = useRef(false);
+  const mainRef = useRef<HTMLElement | null>(null);
+  const manualThemeRef = useRef(false);
 
   useEffect(() => {
-    const wasOpen = prevLbOpenRef.current;
-    prevLbOpenRef.current = lb.open;
     lbOpenRef.current = lb.open;
-    if (wasOpen && !lb.open) {
-      lbTriggerRef.current?.focus();
+    if (!lb.open && lbTriggerRef.current) {
+      const el = lbTriggerRef.current;
       lbTriggerRef.current = null;
+      if (el.isConnected) el.focus({ preventScroll: true });
     }
   }, [lb.open]);
 
@@ -62,9 +67,23 @@ export function App() {
     const onPop = () => {
       if (ignoringPopRef.current) {
         ignoringPopRef.current = false;
+        const hashTab = tabFromHash(window.location.hash);
+        if (lbOpenRef.current) {
+          window.history.pushState({ tab: tabRef.current, lb: true }, '', window.location.href);
+          lbPushedRef.current = true;
+          return;
+        }
+        if (hashTab !== tabRef.current) {
+          const url =
+            tabRef.current === 'drawings'
+              ? window.location.pathname + window.location.search
+              : `#${tabRef.current}`;
+          window.history.pushState({ tab: tabRef.current }, '', url);
+        }
         return;
       }
       if (lbOpenRef.current) {
+        lbOpenRef.current = false;
         lbPushedRef.current = false;
         setLb((p) => ({ ...p, open: false }));
         return;
@@ -72,10 +91,17 @@ export function App() {
       const next = tabFromHash(window.location.hash);
       if (next !== tabRef.current) {
         setTab(next);
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        scrollTop();
       }
     };
-    const onHash = () => setTab(tabFromHash(window.location.hash));
+    const onHash = () => {
+      if (lbOpenRef.current) {
+        lbOpenRef.current = false;
+        lbPushedRef.current = false;
+        setLb((p) => ({ ...p, open: false }));
+      }
+      setTab(tabFromHash(window.location.hash));
+    };
     window.addEventListener('popstate', onPop);
     window.addEventListener('hashchange', onHash);
     return () => {
@@ -99,12 +125,12 @@ export function App() {
     if (!window.matchMedia) return;
     const mq = window.matchMedia('(prefers-color-scheme: light)');
     const onChange = (e: MediaQueryListEvent) => {
-      if (!hasStoredTheme()) {
+      if (!manualThemeRef.current && !hasStoredTheme()) {
         setTheme(e.matches ? 'light' : 'dark');
       }
     };
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
+    mq.addEventListener?.('change', onChange);
+    return () => mq.removeEventListener?.('change', onChange);
   }, []);
 
   useEffect(() => {
@@ -134,29 +160,35 @@ export function App() {
     if (next !== tab) {
       const url = next === 'drawings' ? window.location.pathname + window.location.search : `#${next}`;
       window.history.pushState({ tab: next }, '', url);
+      const gc = (window as { goatcounter?: { count?: (opts: { path: string }) => void } }).goatcounter;
+      gc?.count?.({ path: next === 'drawings' ? '/' : `/${next}` });
     }
     setTab(next);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    const gc = (window as { goatcounter?: { count?: (opts: { path: string }) => void } }).goatcounter;
-    gc?.count?.({ path: next === 'drawings' ? '/' : `/${next}` });
+    scrollTop();
   }
 
   function flipTheme() {
+    manualThemeRef.current = true;
     const next: Theme = theme === 'light' ? 'dark' : 'light';
     setTheme(next);
     storeTheme(next);
   }
 
-  function openLightbox(items: Photo[], idx = 0) {
+  function openLightbox(items: Photo[], idx = 0, trigger?: HTMLElement | null) {
     if (!lbOpenRef.current) {
-      lbTriggerRef.current = document.activeElement as HTMLElement | null;
-      window.history.pushState({ tab, lb: true }, '', window.location.href);
+      const active = document.activeElement as HTMLElement | null;
+      lbTriggerRef.current = trigger ?? (active && active !== document.body ? active : null);
+      if (!window.history.state?.lb) {
+        window.history.pushState({ tab, lb: true }, '', window.location.href);
+      }
       lbPushedRef.current = true;
+      lbOpenRef.current = true;
     }
     setLb({ open: true, items, idx });
   }
 
   function closeLightbox() {
+    lbOpenRef.current = false;
     setLb((p) => ({ ...p, open: false }));
     if (lbPushedRef.current) {
       lbPushedRef.current = false;
@@ -171,24 +203,33 @@ export function App() {
     else musicRef.current?.mute();
     if (coverTimer.current) window.clearTimeout(coverTimer.current);
     const ms = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : 680;
-    coverTimer.current = window.setTimeout(() => setShowCover(false), ms);
+    if (ms === 0) {
+      setShowCover(false);
+    } else {
+      coverTimer.current = window.setTimeout(() => setShowCover(false), ms);
+    }
+    requestAnimationFrame(() => mainRef.current?.focus({ preventScroll: true }));
   }
 
   const light = theme === 'light';
 
   return (
     <>
-      <Backdrop />
+      <Backdrop paused={lb.open} />
 
-      <div inert={showCover || lb.open}>
+      <div inert={!entered || lb.open}>
         <TopBar tab={tab} onTab={switchTab} onNotify={notify} />
 
-        <main className="relative z-[2] mx-auto max-w-[920px] px-3.5 pb-28 pt-7 sm:px-6 sm:pb-20 sm:pt-11">
+        <main
+          ref={mainRef}
+          tabIndex={-1}
+          className="relative z-[2] mx-auto max-w-[920px] px-3.5 pt-7 focus:outline-none sm:px-6 sm:pt-11"
+        >
           <div key={tab} className="fade-tab">
             {tab === 'drawings' && (
               <Gallery
                 lightboxOpen={lb.open}
-                coverOpen={showCover}
+                coverOpen={!entered}
                 onTab={switchTab}
                 onLightbox={openLightbox}
                 onNotify={notify}
@@ -199,16 +240,16 @@ export function App() {
             )}
             {tab === 'letter' && <Letter onTab={switchTab} />}
           </div>
-
-          <PageFooter />
         </main>
+
+        <PageFooter />
 
         {showTop && (
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              window.scrollTo({ top: 0, behavior: 'smooth' });
+              scrollTop();
             }}
             aria-label="Scroll to top"
             className={`${fabCls} bottom-[62px] w-10 sm:bottom-16`}
@@ -225,7 +266,6 @@ export function App() {
             e.stopPropagation();
             flipTheme();
           }}
-          aria-pressed={light}
           aria-label={light ? 'Switch to dark theme' : 'Switch to light theme'}
           className={`${fabCls} bottom-3.5 w-10 gap-1.5 p-0 text-[0.82rem] font-semibold tracking-[0.03em] sm:bottom-5 sm:h-auto sm:w-auto sm:px-3.5 sm:py-2`}
         >
@@ -248,7 +288,7 @@ export function App() {
       <div
         role="status"
         aria-live="polite"
-        className={`pointer-events-none fixed bottom-16 left-1/2 z-[70] max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-full border border-[var(--rose-line)] bg-[var(--glass)] px-5 py-2 text-center text-[0.8rem] font-semibold tracking-[0.02em] text-[var(--ink-hi)] shadow-[0_12px_30px_rgba(0,0,0,0.34)] backdrop-blur-md sm:bottom-6 sm:whitespace-nowrap sm:text-[0.84rem] ${
+        className={`pointer-events-none fixed bottom-28 left-1/2 z-[110] max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-full border border-[var(--rose-line)] bg-[var(--glass)] px-5 py-2 text-center text-[0.8rem] font-semibold tracking-[0.02em] text-[var(--ink-hi)] shadow-[0_12px_30px_rgba(0,0,0,0.34)] backdrop-blur-md sm:bottom-6 sm:whitespace-nowrap sm:text-[0.84rem] ${
           toast ? 'toast-in opacity-100' : 'opacity-0'
         }`}
       >

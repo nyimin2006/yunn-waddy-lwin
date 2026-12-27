@@ -31,22 +31,38 @@ export const HiddenNotes = forwardRef<HiddenNotesHandle, HiddenNotesProps>(funct
   const [copied, setCopied] = useState(false);
 
   const secretRef = useRef<HTMLDivElement | null>(null);
-  const heartBtnRef = useRef<HTMLButtonElement | null>(null);
+  const heartRef = useRef<HTMLSpanElement | null>(null);
+  const unlockedHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const unlockedRef = useRef(false);
+  const mountedRef = useRef(true);
   const jumpTimerRef = useRef<number | null>(null);
   const copyTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       if (jumpTimerRef.current) window.clearTimeout(jumpTimerRef.current);
       if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current);
     };
   }, []);
 
+  useEffect(() => {
+    if (unlocked) {
+      unlockedHeadingRef.current?.focus({ preventScroll: true });
+    }
+  }, [unlocked]);
+
   function unlockNotes(e?: React.MouseEvent) {
-    if (unlocked) return;
+    if (jumpTimerRef.current) {
+      window.clearTimeout(jumpTimerRef.current);
+      jumpTimerRef.current = null;
+    }
+    if (unlockedRef.current) return;
+    unlockedRef.current = true;
     e?.stopPropagation();
-    if (heartBtnRef.current) {
-      const r = heartBtnRef.current.getBoundingClientRect();
+    if (heartRef.current) {
+      const r = heartRef.current.getBoundingClientRect();
       burstHearts(r.left + r.width / 2, r.top + r.height / 2, 18);
     }
     setUnlocked(true);
@@ -54,7 +70,19 @@ export const HiddenNotes = forwardRef<HiddenNotesHandle, HiddenNotesProps>(funct
 
   useImperativeHandle(ref, () => ({
     jumpAndUnlock: () => {
-      secretRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+      secretRef.current?.scrollIntoView({
+        behavior: reduced ? 'auto' : 'smooth',
+        block: unlockedRef.current ? 'start' : 'center',
+      });
+      if (unlockedRef.current) {
+        unlockedHeadingRef.current?.focus({ preventScroll: true });
+        return;
+      }
+      if (reduced) {
+        unlockNotes();
+        return;
+      }
       if (jumpTimerRef.current) window.clearTimeout(jumpTimerRef.current);
       jumpTimerRef.current = window.setTimeout(() => {
         jumpTimerRef.current = null;
@@ -65,28 +93,45 @@ export const HiddenNotes = forwardRef<HiddenNotesHandle, HiddenNotesProps>(funct
 
   async function copyPoem(e: React.MouseEvent<HTMLButtonElement>) {
     e.stopPropagation();
-    const r = e.currentTarget.getBoundingClientRect();
+    const trigger = e.currentTarget;
+    const restoreFocus = document.activeElement === trigger;
+    const r = trigger.getBoundingClientRect();
     const text = poem.map((pair) => pair.join('\n')).join('\n\n');
     let ok = false;
     try {
-      await navigator.clipboard.writeText(text);
-      ok = true;
-    } catch {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        ok = true;
+      }
+    } catch {}
+    if (!mountedRef.current) return;
+    if (!ok) {
       try {
         const ta = document.createElement('textarea');
         ta.value = text;
-        ta.setAttribute('readonly', '');
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
+        ta.readOnly = false;
+        ta.contentEditable = 'true';
+        ta.style.cssText =
+          'position:fixed;top:0;left:0;font-size:16px;opacity:0;pointer-events:none';
         document.body.appendChild(ta);
         try {
-          ta.select();
+          ta.focus({ preventScroll: true });
+          const sel = window.getSelection();
+          if (sel) {
+            const range = document.createRange();
+            range.selectNodeContents(ta);
+            sel.removeAllRanges();
+            sel.addRange(range);
+          }
+          ta.setSelectionRange(0, text.length);
           ok = document.execCommand('copy');
         } finally {
           ta.remove();
+          if (restoreFocus && trigger.isConnected) trigger.focus({ preventScroll: true });
         }
       } catch {}
     }
+    if (!mountedRef.current) return;
     if (!ok) {
       onNotify('Could not copy poem');
       return;
@@ -118,36 +163,39 @@ export const HiddenNotes = forwardRef<HiddenNotesHandle, HiddenNotesProps>(funct
 
   return (
     <section aria-label="Hidden Notes Behind These Roses">
-      <div ref={secretRef} className="secret-box">
+      <div ref={secretRef} className="secret-box scroll-mt-20">
         {!unlocked ? (
-          <div
-            onClick={unlockNotes}
-            className="lock-pane cursor-pointer px-6 py-12 text-center sm:py-14"
-          >
+          <div className="lock-pane group relative px-6 py-12 text-center sm:py-14">
             <Corners />
-            <button
-              ref={heartBtnRef}
-              type="button"
-              onClick={unlockNotes}
-              aria-label="Unlock 4 hidden notes behind this drawing"
-              className="mb-5 inline-flex h-16 w-16 items-center justify-center rounded-full border border-[var(--gold-line)] bg-[radial-gradient(circle_at_30%_25%,var(--rose-lt)_0%,var(--rose)_65%,var(--rose-dark)_100%)] text-[#fff6f8] shadow-[0_0_32px_rgba(228,99,129,0.34)] transition hover:scale-110"
+            <span
+              ref={heartRef}
+              aria-hidden="true"
+              className="mb-5 inline-flex h-16 w-16 items-center justify-center rounded-full border border-[var(--gold-line)] bg-[radial-gradient(circle_at_30%_25%,var(--rose-lt)_0%,var(--rose)_65%,var(--rose-dark)_100%)] text-[#fff6f8] shadow-[0_0_32px_rgba(228,99,129,0.34)] transition group-hover:scale-110"
             >
               <Heart className="h-[26px] w-[26px] fill-current" />
-            </button>
+            </span>
             <p className="mb-1.5 block text-[0.72rem] font-semibold uppercase tracking-[0.22em] text-[var(--blush)]">
               Something I Wanted to Tell You
             </p>
             <h3 className="mb-5 font-display text-[clamp(1.65rem,3vw,2.2rem)] font-semibold text-[var(--ink)]">
               4 Little Things Behind This Drawing
             </h3>
-            <span className="inline-block rounded-full border border-[var(--rose-line)] bg-transparent px-6 py-2.5 font-serif text-[1.12rem] italic text-[var(--blush)] transition hover:-translate-y-0.5 hover:bg-[var(--rose)] hover:text-white">
+            <button
+              type="button"
+              onClick={unlockNotes}
+              className="inline-block rounded-2xl border border-[var(--rose-line)] bg-transparent px-6 py-2.5 font-serif text-[1.12rem] italic text-[var(--blush)] transition after:absolute after:inset-0 after:content-[''] hover:bg-[var(--rose)] hover:text-white sm:rounded-full"
+            >
               There is a hidden message behind these red roses... Tap the heart to read
-            </span>
+            </button>
           </div>
         ) : (
           <div className="fade-up px-4 py-7 sm:px-9 sm:py-11">
             <div className="mb-8 text-center">
-              <h3 className="font-display text-[clamp(1.65rem,3vw,2.2rem)] font-semibold text-[var(--ink)]">
+              <h3
+                ref={unlockedHeadingRef}
+                tabIndex={-1}
+                className="font-display text-[clamp(1.65rem,3vw,2.2rem)] font-semibold text-[var(--ink)] focus:outline-none"
+              >
                 Why I Wanted to Draw This for You
               </h3>
             </div>
@@ -191,7 +239,10 @@ export const HiddenNotes = forwardRef<HiddenNotesHandle, HiddenNotesProps>(funct
                   {poem.map((pair, idx) => (
                     <Fragment key={pair[0]}>
                       {idx > 0 && (
-                        <span className="text-[0.75rem] tracking-[0.35em] text-[var(--rose-lt)] opacity-75">
+                        <span
+                          aria-hidden="true"
+                          className="text-[0.75rem] tracking-[0.35em] text-[var(--rose-lt)] opacity-75"
+                        >
                           · ♥ ·
                         </span>
                       )}
@@ -226,7 +277,8 @@ export const HiddenNotes = forwardRef<HiddenNotesHandle, HiddenNotesProps>(funct
                     type="button"
                     disabled={savingPoem}
                     onClick={savePoem}
-                    aria-label="Save poem as image card"
+                    aria-busy={savingPoem}
+                    aria-label={savingPoem ? 'Saving poem card' : 'Save Card as image'}
                     className="inline-flex items-center gap-1.5 rounded-full border border-[var(--gold-line)] bg-[var(--tint)] px-4 py-1.5 font-sans text-[0.76rem] font-semibold tracking-[0.04em] text-[var(--blush)] transition hover:border-[var(--rose-lt)] hover:bg-[var(--rose)] hover:text-[#fff6f8] disabled:opacity-60"
                   >
                     <Download className="h-3.5 w-3.5" />
@@ -243,7 +295,7 @@ export const HiddenNotes = forwardRef<HiddenNotesHandle, HiddenNotesProps>(funct
                 className="rose-btn sheen inline-flex items-center gap-2 rounded-full px-6 py-2.5 font-serif text-[1.12rem] italic transition hover:-translate-y-0.5"
               >
                 <span>Ready for the farewell letter?</span>
-                <ArrowRight className="h-4 w-4" />
+                <ArrowRight className="h-4 w-4 shrink-0" />
               </button>
             </div>
           </div>

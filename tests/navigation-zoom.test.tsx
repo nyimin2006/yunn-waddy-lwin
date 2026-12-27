@@ -84,7 +84,7 @@ describe('image navigation and zoom', () => {
     render(0);
     const prevBtn = container.querySelector('button[aria-label="Previous photo"]') as HTMLButtonElement;
     act(() => prevBtn.click());
-    expect(currentIdx).toBe(-1);
+    expect(currentIdx).toBe(1);
     expect(container.textContent).toContain('2 / 2');
 
     const zoomBtn = container.querySelector('button[aria-label="Zoom in"]') as HTMLButtonElement;
@@ -253,22 +253,22 @@ describe('image navigation and zoom', () => {
     const img = container.querySelector('img[alt*="Yunn Waddy Lwin"]') as HTMLImageElement;
     const swipeBox = img.closest('.touch-pan-y') as HTMLElement;
 
-    const mkTouch = (type: string, x: number, y: number) =>
+    const mkTouch = (type: string, x: number, y: number, activeCount = 1) =>
       Object.assign(new dom.win.Event(type, { bubbles: true }), {
-        touches: [{ clientX: x, clientY: y }],
-        changedTouches: [{ clientX: x, clientY: y }],
+        touches: activeCount > 0 ? [{ identifier: 1, clientX: x, clientY: y }] : [],
+        changedTouches: [{ identifier: 1, clientX: x, clientY: y }],
       });
 
     await act(async () => {
-      swipeBox.dispatchEvent(mkTouch('touchstart', 100, 100) as unknown as Event);
-      swipeBox.dispatchEvent(mkTouch('touchend', 150, 260) as unknown as Event);
+      swipeBox.dispatchEvent(mkTouch('touchstart', 100, 100, 1) as unknown as Event);
+      swipeBox.dispatchEvent(mkTouch('touchend', 150, 260, 0) as unknown as Event);
       await new Promise((r) => setTimeout(r, 150));
     });
     expect(container.textContent).toContain('To Yunn Waddy Lwin');
 
     await act(async () => {
-      swipeBox.dispatchEvent(mkTouch('touchstart', 200, 100) as unknown as Event);
-      swipeBox.dispatchEvent(mkTouch('touchend', 140, 110) as unknown as Event);
+      swipeBox.dispatchEvent(mkTouch('touchstart', 200, 100, 1) as unknown as Event);
+      swipeBox.dispatchEvent(mkTouch('touchend', 140, 110, 0) as unknown as Event);
       await new Promise((r) => setTimeout(r, 150));
     });
     expect(container.textContent).toContain('To Vienna');
@@ -299,5 +299,90 @@ describe('image navigation and zoom', () => {
     });
     expect(container.querySelector('[role="dialog"][aria-label="Full Image View"]')).toBeNull();
     expect(dom.win.document.activeElement).toBe(zoomOpenBtn);
+  });
+
+  it('Gallery advances two steps on rapid double-click within 120ms', async () => {
+    await act(async () => {
+      root.render(
+        <Gallery
+          lightboxOpen={false}
+          coverOpen={false}
+          onTab={() => {}}
+          onLightbox={() => {}}
+          onNotify={() => {}}
+        />,
+      );
+    });
+
+    const nextBtn = container.querySelector('button[aria-label="Next bouquet"]') as HTMLButtonElement;
+    await act(async () => {
+      nextBtn.click();
+      nextBtn.click();
+      await new Promise((r) => setTimeout(r, 160));
+    });
+    expect(container.textContent).toContain('Just the bouquet');
+  });
+
+  it('Lightbox ignores vertical swipe and snaps scale <= 1.05 back to 1 on release', async () => {
+    const items: Photo[] = [
+      { src: 'a.jpg', downloadName: 'a.jpg', alt: 'Photo A' },
+      { src: 'b.jpg', downloadName: 'b.jpg', alt: 'Photo B' },
+    ];
+    let idx = 0;
+    await act(async () => {
+      root.render(
+        <Lightbox
+          open
+          items={items}
+          index={idx}
+          onClose={() => {}}
+          onIndex={(n) => {
+            idx = n;
+          }}
+          onNotify={() => {}}
+        />,
+      );
+    });
+
+    const img = container.querySelector('img') as HTMLImageElement;
+    const stage = img.parentElement as HTMLDivElement;
+
+    const mk1 = (type: string, x: number, y: number, active = true) =>
+      Object.assign(new dom.win.Event(type, { bubbles: true }), {
+        touches: active ? [{ clientX: x, clientY: y }] : [],
+        changedTouches: [{ clientX: x, clientY: y }],
+      });
+
+    await act(async () => {
+      stage.dispatchEvent(mk1('touchstart', 100, 100, true) as unknown as Event);
+      stage.dispatchEvent(mk1('touchend', 150, 260, false) as unknown as Event);
+    });
+    expect(idx).toBe(0);
+
+    await act(async () => {
+      stage.dispatchEvent(
+        Object.assign(new dom.win.Event('touchstart', { bubbles: true }), {
+          touches: [
+            { clientX: 0, clientY: 0 },
+            { clientX: 100, clientY: 0 },
+          ],
+        }) as unknown as Event,
+      );
+      stage.dispatchEvent(
+        Object.assign(new dom.win.Event('touchmove', { bubbles: true }), {
+          touches: [
+            { clientX: 0, clientY: 0 },
+            { clientX: 103, clientY: 0 },
+          ],
+        }) as unknown as Event,
+      );
+      stage.dispatchEvent(
+        Object.assign(new dom.win.Event('touchend', { bubbles: true }), {
+          touches: [],
+          changedTouches: [{ clientX: 103, clientY: 0 }],
+        }) as unknown as Event,
+      );
+    });
+    expect(img.style.transform).toContain('scale(1)');
   });
 });

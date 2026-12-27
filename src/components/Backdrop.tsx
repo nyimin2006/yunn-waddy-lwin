@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import type { CSSProperties } from 'react';
 
 function rng(n: number) {
@@ -6,9 +6,20 @@ function rng(n: number) {
   return v - Math.floor(v);
 }
 
-export function Backdrop() {
+export const Backdrop = memo(function Backdrop({ paused = false }: { paused?: boolean }) {
+  const [mobile, setMobile] = useState(
+    () => typeof window !== 'undefined' && window.innerWidth <= 640,
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(max-width: 640px)');
+    const onChange = (e: MediaQueryListEvent) => setMobile(e.matches);
+    mq.addEventListener?.('change', onChange);
+    return () => mq.removeEventListener?.('change', onChange);
+  }, []);
+
   const { petals, hearts, sparks } = useMemo(() => {
-    const mobile = typeof window !== 'undefined' && window.innerWidth <= 640;
     const pCount = mobile ? 28 : 48;
     const hCount = mobile ? 24 : 40;
     const sCount = mobile ? 8 : 14;
@@ -51,11 +62,13 @@ export function Backdrop() {
         };
       }),
     };
-  }, []);
+  }, [mobile]);
+
+  const pauseCls = paused ? 'backdrop-paused' : '';
 
   return (
     <>
-      <div className="sparks-layer" aria-hidden="true">
+      <div className={`sparks-layer ${pauseCls}`} aria-hidden="true">
         {sparks.map((s) => (
           <div
             key={s.id}
@@ -72,7 +85,7 @@ export function Backdrop() {
         ))}
       </div>
 
-      <div className="petals-layer" aria-hidden="true">
+      <div className={`petals-layer ${pauseCls}`} aria-hidden="true">
         {petals.map((p) => (
           <div
             key={`p-${p.id}`}
@@ -109,4 +122,4 @@ export function Backdrop() {
       </div>
     </>
   );
-}
+});

@@ -22,7 +22,7 @@ type GalleryProps = {
   lightboxOpen: boolean;
   coverOpen: boolean;
   onTab: (t: Tab) => void;
-  onLightbox: (items: Photo[], idx?: number) => void;
+  onLightbox: (items: Photo[], idx?: number, trigger?: HTMLElement | null) => void;
   onNotify: (msg: string) => void;
 };
 
@@ -40,10 +40,16 @@ export function Gallery({ lightboxOpen, coverOpen, onTab, onLightbox, onNotify }
   const [switching, setSwitching] = useState(false);
   const [busyAll, setBusyAll] = useState(false);
   const [savingWp, setSavingWp] = useState(false);
+  const [savingKey, setSavingKey] = useState<string | null>(null);
 
   const notesRef = useRef<HiddenNotesHandle | null>(null);
   const swapTimerRef = useRef<number | null>(null);
-  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const targetIdxRef = useRef(0);
+  const touchStartRef = useRef<{ id: number; x: number; y: number } | null>(null);
+  const inFlightRef = useRef(new Set<string>());
+  const wpRef = useRef(false);
+  const batchAbortRef = useRef<AbortController | null>(null);
+  const mountedRef = useRef(true);
 
   const current = editions[selectedIdx];
 
@@ -56,45 +62,48 @@ export function Gallery({ lightboxOpen, coverOpen, onTab, onLightbox, onNotify }
   }, [coverOpen]);
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
-      if (swapTimerRef.current) window.clearTimeout(swapTimerRef.current);
+      mountedRef.current = false;
+      if (swapTimerRef.current !== null) window.clearTimeout(swapTimerRef.current);
+      batchAbortRef.current?.abort();
     };
   }, []);
 
-  const pickEdition = useCallback(
-    (idx: number) => {
-      if (idx === selectedIdx) {
-        if (swapTimerRef.current) {
-          window.clearTimeout(swapTimerRef.current);
-          swapTimerRef.current = null;
-        }
-        setSwitching(false);
-        return;
-      }
-      if (swapTimerRef.current) window.clearTimeout(swapTimerRef.current);
-      setSwitching(true);
-      swapTimerRef.current = window.setTimeout(() => {
-        setSelectedIdx(idx);
-        setSwitching(false);
-        swapTimerRef.current = null;
-      }, 120);
-    },
-    [selectedIdx],
-  );
+  const pickEdition = useCallback((idx: number) => {
+    targetIdxRef.current = idx;
+    if (swapTimerRef.current !== null) {
+      window.clearTimeout(swapTimerRef.current);
+      swapTimerRef.current = null;
+    }
+    setSwitching(true);
+    swapTimerRef.current = window.setTimeout(() => {
+      setSelectedIdx(idx);
+      setSwitching(false);
+      swapTimerRef.current = null;
+    }, 120);
+  }, []);
 
   const stepEdition = useCallback(
     (delta: number) => {
-      pickEdition((selectedIdx + delta + editions.length) % editions.length);
+      pickEdition((targetIdxRef.current + delta + editions.length) % editions.length);
     },
-    [selectedIdx, pickEdition],
+    [pickEdition],
   );
 
   useEffect(() => {
     if (lightboxOpen || coverOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.defaultPrevented) return;
       const el = e.target as HTMLElement | null;
-      if (el?.tagName === 'INPUT' || el?.tagName === 'TEXTAREA' || el?.isContentEditable) return;
+      if (
+        el?.tagName === 'INPUT' ||
+        el?.tagName === 'TEXTAREA' ||
+        el?.tagName === 'SELECT' ||
+        el?.isContentEditable
+      ) {
+        return;
+      }
       if (e.key === 'ArrowLeft') stepEdition(-1);
       else if (e.key === 'ArrowRight') stepEdition(1);
     };
@@ -108,39 +117,58 @@ export function Gallery({ lightboxOpen, coverOpen, onTab, onLightbox, onNotify }
   }
 
   async function saveOne(url: string, filename: string, label: string) {
-    const ok = await saveFile(url, filename);
-    onNotify(ok ? `Saved ${label} ♥` : "If it didn't save, please try again");
+    if (inFlightRef.current.has(url)) return;
+    inFlightRef.current.add(url);
+    setSavingKey(url);
+    try {
+      const ok = await saveFile(url, filename);
+      if (mountedRef.current) {
+        onNotify(ok ? `Saved ${label} ♥` : "If it didn't save, please try again");
+      }
+    } finally {
+      inFlightRef.current.delete(url);
+      if (mountedRef.current) setSavingKey((prev) => (prev === url ? null : prev));
+    }
   }
 
   async function saveAll() {
-    if (busyAll) return;
+    if (batchAbortRef.current) return;
+    const ac = new AbortController();
+    batchAbortRef.current = ac;
     setBusyAll(true);
     try {
       const ok = await saveFiles(
         editions.map((ed) => ({ url: ed.src, filename: ed.downloadName })),
         200,
+        ac.signal,
       );
-      onNotify(ok ? 'Saved all 3 drawings ♥' : "If it didn't save, please try again");
+      if (!ac.signal.aborted && mountedRef.current) {
+        onNotify(ok ? 'Saved all 3 drawings ♥' : "If it didn't save, please try again");
+      }
     } finally {
-      setBusyAll(false);
+      if (batchAbortRef.current === ac) batchAbortRef.current = null;
+      if (mountedRef.current) setBusyAll(false);
     }
   }
 
   async function saveWallpaper(e: React.MouseEvent<HTMLButtonElement>) {
     e.stopPropagation();
-    if (savingWp) return;
+    if (wpRef.current) return;
+    wpRef.current = true;
     const r = e.currentTarget.getBoundingClientRect();
     burstHearts(r.left + r.width / 2, r.top + r.height / 2, 6);
     setSavingWp(true);
     try {
       const res = await saveScreenWallpaper(current.src, `yunn-${current.id}`);
+      if (!mountedRef.current) return;
       if (res) {
         onNotify(`Saved ${res.width}×${res.height} wallpaper for your screen ♥`);
       } else {
         await saveOne(current.src, current.downloadName, current.label);
       }
     } finally {
-      setSavingWp(false);
+      wpRef.current = false;
+      if (mountedRef.current) setSavingWp(false);
     }
   }
 
@@ -189,7 +217,7 @@ export function Gallery({ lightboxOpen, coverOpen, onTab, onLightbox, onNotify }
           onClick={jumpToNotes}
           className="rose-btn sheen inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-[0.84rem] font-semibold tracking-[0.015em] transition duration-200 hover:-translate-y-0.5 sm:px-6 sm:py-2.5 sm:text-[0.88rem]"
         >
-          <span className="text-[var(--rose-lt)]">♥</span>
+          <span aria-hidden="true" className="text-[var(--rose-lt)]">♥</span>
           <span>
             Why Red Roses? <strong>Tap to Unlock 4 Notes</strong>
           </span>
@@ -216,14 +244,18 @@ export function Gallery({ lightboxOpen, coverOpen, onTab, onLightbox, onNotify }
 
               <div
                 onTouchStart={(e) => {
+                  if (e.touches.length !== 1) {
+                    touchStartRef.current = null;
+                    return;
+                  }
                   const t = e.touches[0];
-                  touchStartRef.current = t ? { x: t.clientX, y: t.clientY } : null;
+                  touchStartRef.current = { id: t.identifier, x: t.clientX, y: t.clientY };
                 }}
                 onTouchEnd={(e) => {
                   const start = touchStartRef.current;
                   touchStartRef.current = null;
                   if (!start) return;
-                  const t = e.changedTouches[0];
+                  const t = Array.from(e.changedTouches).find((c) => c.identifier === start.id);
                   if (!t) return;
                   const dx = t.clientX - start.x;
                   const dy = t.clientY - start.y;
@@ -231,15 +263,18 @@ export function Gallery({ lightboxOpen, coverOpen, onTab, onLightbox, onNotify }
                     stepEdition(dx < 0 ? 1 : -1);
                   }
                 }}
+                onTouchCancel={() => {
+                  touchStartRef.current = null;
+                }}
                 className="relative min-w-0 flex-1 max-w-[536px] touch-pan-y"
               >
                 <div className="art-frame p-2.5 sm:p-4">
                   <div className="group relative aspect-square w-full overflow-hidden rounded-[12px] bg-[#0a0608] transition duration-300">
                     <button
                       type="button"
-                      onClick={() => onLightbox(galleryPhotos, selectedIdx)}
+                      onClick={(e) => onLightbox(galleryPhotos, selectedIdx, e.currentTarget)}
                       aria-label={`Zoom ${current.title}`}
-                      className="block h-full w-full cursor-pointer"
+                      className="block h-full w-full cursor-pointer rounded-[12px] focus-visible:outline-offset-[-2px]"
                     >
                       <img
                         src={current.src}
@@ -260,7 +295,7 @@ export function Gallery({ lightboxOpen, coverOpen, onTab, onLightbox, onNotify }
                       aria-label="View full resolution"
                       onClick={(e) => {
                         e.stopPropagation();
-                        onLightbox(galleryPhotos, selectedIdx);
+                        onLightbox(galleryPhotos, selectedIdx, e.currentTarget);
                       }}
                       className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full border border-[var(--gold-line)] bg-[var(--glass)] text-[var(--ink)] backdrop-blur-md transition hover:scale-110 hover:border-[var(--rose-lt)] hover:bg-[var(--rose)] hover:text-white"
                     >
@@ -284,7 +319,11 @@ export function Gallery({ lightboxOpen, coverOpen, onTab, onLightbox, onNotify }
             </div>
 
             <div className="mt-4 flex w-full max-w-[536px] flex-col items-center justify-center gap-3 text-center">
-              <div className="flex flex-wrap items-center justify-center gap-2.5">
+              <div
+                aria-live="polite"
+                aria-atomic="true"
+                className="flex flex-wrap items-center justify-center gap-2.5"
+              >
                 <h2 className="font-display text-[1.45rem] font-semibold text-[var(--ink)]">
                   {current.title}
                 </h2>
@@ -306,14 +345,15 @@ export function Gallery({ lightboxOpen, coverOpen, onTab, onLightbox, onNotify }
                 </button>
                 <button
                   type="button"
+                  disabled={savingKey === current.src}
                   onClick={(e) => {
                     e.stopPropagation();
                     saveOne(current.src, current.downloadName, current.label);
                   }}
-                  className="rose-primary whitespace-nowrap px-5 py-2.5 text-[0.85rem] tracking-[0.02em] shadow-[0_12px_26px_rgba(124,27,51,0.34)] hover:-translate-y-0.5"
+                  className="rose-primary whitespace-nowrap px-5 py-2.5 text-[0.85rem] tracking-[0.02em] shadow-[0_12px_26px_rgba(124,27,51,0.34)] hover:-translate-y-0.5 disabled:opacity-60"
                 >
                   <Download className="h-4 w-4" />
-                  <span>Download Drawing</span>
+                  <span>{savingKey === current.src ? 'Saving...' : 'Download Drawing'}</span>
                 </button>
               </div>
             </div>
@@ -345,40 +385,41 @@ export function Gallery({ lightboxOpen, coverOpen, onTab, onLightbox, onNotify }
                       type="button"
                       aria-pressed={on}
                       onClick={() => pickEdition(idx)}
-                      className="flex w-full cursor-pointer flex-col gap-2 text-center"
+                      className="flex w-full flex-1 cursor-pointer flex-col gap-2 text-center"
                     >
-                      <div className="aspect-square w-full overflow-hidden rounded-[10px] bg-[#0a0608]">
+                      <span className="block aspect-square w-full overflow-hidden rounded-[10px] bg-[#0a0608]">
                         <img
                           src={ed.thumbSrc ?? ed.src}
-                          alt={ed.thumbAlt}
+                          alt=""
                           width={600}
                           height={600}
                           loading="lazy"
                           className="block h-full w-full object-contain transition duration-300 hover:scale-[1.03]"
                         />
-                      </div>
-                      <div className="w-full px-0.5 text-center">
-                        <div
-                          className={`font-display text-[0.84rem] font-semibold sm:text-[0.98rem] ${
+                      </span>
+                      <span className="block w-full px-0.5 text-center">
+                        <span
+                          className={`block font-display text-[0.84rem] font-semibold sm:text-[0.98rem] ${
                             on ? 'text-[var(--blush)]' : 'text-[var(--ink-2)]'
                           }`}
                         >
                           {ed.label}
-                        </div>
-                        <div className="mt-0.5 hidden text-[0.74rem] text-[var(--muted)] sm:block">
+                        </span>
+                        <span className="mt-0.5 hidden text-[0.74rem] text-[var(--muted)] sm:block">
                           {ed.desc}
-                        </div>
-                      </div>
+                        </span>
+                      </span>
                     </button>
                     <button
                       type="button"
+                      disabled={savingKey === ed.src}
                       title="Download this version"
                       aria-label={`Download ${ed.label} version`}
                       onClick={(e) => {
                         e.stopPropagation();
                         saveOne(ed.src, ed.downloadName, ed.label);
                       }}
-                      className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full border border-[var(--line)] bg-[var(--glass)] text-[var(--blush)] opacity-90 transition hover:scale-110 hover:bg-[var(--rose)] hover:text-white sm:right-3 sm:top-3 sm:h-[26px] sm:w-[26px]"
+                      className="absolute right-3 top-3 hidden h-[26px] w-[26px] items-center justify-center rounded-full border border-[var(--line)] bg-[var(--glass)] text-[var(--blush)] opacity-90 transition hover:scale-110 hover:bg-[var(--rose)] hover:text-white disabled:opacity-50 sm:flex"
                     >
                       <Download className="h-3 w-3" />
                     </button>
@@ -416,19 +457,19 @@ export function Gallery({ lightboxOpen, coverOpen, onTab, onLightbox, onNotify }
           onClick={() => onTab('murdoch')}
           className="link-card group flex items-center justify-between gap-4 px-6 py-5 text-left transition duration-200 hover:-translate-y-1 hover:border-[var(--gold-line)]"
         >
-          <div className="flex items-center gap-4">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--gold-line)] bg-[var(--tint)] text-[var(--blush)]">
+          <span className="flex items-center gap-4">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--gold-line)] bg-[var(--tint)] text-[var(--blush)]">
               <ImageIcon className="h-5 w-5" />
-            </div>
-            <div>
-              <h3 className="mb-0.5 font-display text-[1.28rem] font-semibold text-[var(--ink)]">
+            </span>
+            <span className="block">
+              <span className="mb-0.5 block font-display text-[1.28rem] font-semibold text-[var(--ink)]">
                 Murdoch Welcome Party
-              </h3>
-              <p className="text-[0.84rem] text-[var(--muted)]">
+              </span>
+              <span className="block text-[0.84rem] text-[var(--muted)]">
                 Photos &amp; video from that night
-              </p>
-            </div>
-          </div>
+              </span>
+            </span>
+          </span>
           <ArrowRight className="h-5 w-5 shrink-0 text-[var(--blush)] transition-transform group-hover:translate-x-1" />
         </button>
 
@@ -437,19 +478,19 @@ export function Gallery({ lightboxOpen, coverOpen, onTab, onLightbox, onNotify }
           onClick={() => onTab('letter')}
           className="link-card group flex items-center justify-between gap-4 px-6 py-5 text-left transition duration-200 hover:-translate-y-1 hover:border-[var(--gold-line)]"
         >
-          <div className="flex items-center gap-4">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--gold-line)] bg-[var(--tint)] text-[var(--blush)]">
+          <span className="flex items-center gap-4">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--gold-line)] bg-[var(--tint)] text-[var(--blush)]">
               <Mail className="h-5 w-5" />
-            </div>
-            <div>
-              <h3 className="mb-0.5 font-display text-[1.28rem] font-semibold text-[var(--ink)]">
+            </span>
+            <span className="block">
+              <span className="mb-0.5 block font-display text-[1.28rem] font-semibold text-[var(--ink)]">
                 Farewell Letter
-              </h3>
-              <p className="text-[0.84rem] text-[var(--muted)]">
+              </span>
+              <span className="block text-[0.84rem] text-[var(--muted)]">
                 Open to read the note I wrote for you.
-              </p>
-            </div>
-          </div>
+              </span>
+            </span>
+          </span>
           <ArrowRight className="h-5 w-5 shrink-0 text-[var(--blush)] transition-transform group-hover:translate-x-1" />
         </button>
       </section>

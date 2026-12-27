@@ -21,7 +21,28 @@ export type Photo = {
 };
 
 const THEME_KEY = 'site-theme';
-const REVOKE_MS = 15000;
+const REVOKE_MS = 60000;
+
+let bodyLockCount = 0;
+let savedBodyOverflow = '';
+
+export function lockBodyScroll(): () => void {
+  if (typeof document === 'undefined') return () => {};
+  if (bodyLockCount === 0) {
+    savedBodyOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+  }
+  bodyLockCount += 1;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    bodyLockCount = Math.max(0, bodyLockCount - 1);
+    if (bodyLockCount === 0) {
+      document.body.style.overflow = savedBodyOverflow;
+    }
+  };
+}
 
 export function hasStoredTheme() {
   try {
@@ -61,21 +82,27 @@ function clickLink(href: string, name: string) {
   const a = document.createElement('a');
   a.href = href;
   a.download = name;
+  a.rel = 'noopener';
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
 }
 
-export async function saveFile(url: string, name: string): Promise<boolean> {
-  if (!url) return false;
+export async function saveFile(url: string, name: string, signal?: AbortSignal): Promise<boolean> {
+  if (!url || signal?.aborted) return false;
   try {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error('bad status');
+    const res = await fetch(url, { signal });
+    if (!res.ok) return false;
     const objUrl = URL.createObjectURL(await res.blob());
+    if (signal?.aborted) {
+      URL.revokeObjectURL(objUrl);
+      return false;
+    }
     clickLink(objUrl, name);
     setTimeout(() => URL.revokeObjectURL(objUrl), REVOKE_MS);
     return true;
   } catch {
+    if (signal?.aborted) return false;
     clickLink(url, name);
     return false;
   }
@@ -84,11 +111,27 @@ export async function saveFile(url: string, name: string): Promise<boolean> {
 export async function saveFiles(
   items: Array<{ url: string; filename: string }>,
   gap = 200,
+  signal?: AbortSignal,
 ): Promise<boolean> {
   let allOk = true;
-  for (const item of items) {
-    if (!(await saveFile(item.url, item.filename))) allOk = false;
-    await new Promise((r) => setTimeout(r, gap));
+  for (let i = 0; i < items.length; i++) {
+    if (signal?.aborted) return false;
+    const item = items[i];
+    if (!(await saveFile(item.url, item.filename, signal))) allOk = false;
+    if (signal?.aborted) return false;
+    if (i < items.length - 1) {
+      await new Promise<void>((resolve) => {
+        const id = setTimeout(() => {
+          signal?.removeEventListener('abort', onAbort);
+          resolve();
+        }, gap);
+        const onAbort = () => {
+          clearTimeout(id);
+          resolve();
+        };
+        signal?.addEventListener('abort', onAbort, { once: true });
+      });
+    }
   }
   return allOk;
 }
@@ -111,8 +154,9 @@ export async function saveScreenWallpaper(
     const sw = window.screen?.width || vw;
     const sh = window.screen?.height || vh;
     const sameOrient = vh > vw === sh > sw;
-    const baseW = sameOrient ? sw : vw;
-    const baseH = sameOrient ? sh : vh;
+    const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+    const baseW = sameOrient ? sw : coarse ? sh : vw;
+    const baseH = sameOrient ? sh : coarse ? sw : vh;
     const dpr = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
 
     let w = baseW * dpr;
@@ -147,9 +191,12 @@ export async function saveScreenWallpaper(
       ch > cw
         ? Math.round(Math.min(cw * 0.94, ch * 0.64))
         : Math.round(Math.min(ch * 0.86, cw * 0.72));
-    const x = Math.round((cw - size) / 2);
-    const y = ch > cw ? Math.round(ch * 0.57 - size * 0.5) : Math.round((ch - size) / 2);
-    ctx.drawImage(img, x, y, size, size);
+    const ratio = (img.naturalWidth || 1) / (img.naturalHeight || 1);
+    const dw = ratio >= 1 ? size : Math.round(size * ratio);
+    const dh = ratio >= 1 ? Math.round(size / ratio) : size;
+    const x = Math.round((cw - dw) / 2);
+    const y = ch > cw ? Math.round(ch * 0.57 - dh * 0.5) : Math.round((ch - dh) / 2);
+    ctx.drawImage(img, x, y, dw, dh);
 
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
     if (!blob) return null;
@@ -188,10 +235,20 @@ export async function savePoemCard(
   stanzas: ReadonlyArray<readonly [string, string]>,
 ): Promise<boolean> {
   try {
-    if (document.fonts?.ready) {
+    if (document.fonts?.load) {
+      await Promise.race([
+        Promise.allSettled([
+          document.fonts.load('600 66px "Cormorant Garamond"'),
+          document.fonts.load('italic 600 35px "Cormorant Garamond"'),
+          document.fonts.load('italic 400 30px "Cormorant Garamond"'),
+          document.fonts.load('600 18px "Plus Jakarta Sans"'),
+        ]),
+        new Promise<void>((r) => window.setTimeout(r, 1500)),
+      ]);
+    } else if (document.fonts?.ready) {
       await Promise.race([
         document.fonts.ready,
-        new Promise<void>((r) => window.setTimeout(r, 300)),
+        new Promise<void>((r) => window.setTimeout(r, 1500)),
       ]);
     }
 
@@ -308,18 +365,22 @@ export async function savePoemCard(
     ctx.strokeStyle = light ? 'rgba(160, 29, 64, 0.30)' : 'rgba(232, 201, 193, 0.24)';
     ctx.stroke();
 
-    let curY = 472;
+    const count = Math.max(1, stanzas.length);
+    const step = count <= 3 ? 206 : Math.floor(590 / count);
+    const lineGap = count <= 3 ? 50 : Math.min(50, Math.round(step * 0.34));
+    const fontPx = count <= 3 ? 35 : Math.max(24, Math.min(35, Math.round(step * 0.24)));
+    let curY = count <= 3 ? 472 : Math.round(430 + (590 - step * (count - 1) - lineGap) / 2);
     stanzas.forEach((pair, idx) => {
       ctx.fillStyle = light ? '#640f27' : '#ffcad9';
-      ctx.font = 'italic 600 35px "Cormorant Garamond", Georgia, serif';
+      ctx.font = `italic 600 ${fontPx}px "Cormorant Garamond", Georgia, serif`;
       ctx.fillText(pair[0], w / 2, curY, 748);
-      ctx.fillText(pair[1], w / 2, curY + 50, 748);
+      ctx.fillText(pair[1], w / 2, curY + lineGap, 748);
       if (idx < stanzas.length - 1) {
         ctx.fillStyle = light ? 'rgba(160, 29, 64, 0.72)' : 'rgba(228, 99, 129, 0.78)';
         ctx.font = '20px Georgia, serif';
-        ctx.fillText('·  ♥  ·', w / 2, curY + 120);
+        ctx.fillText('·  ♥  ·', w / 2, curY + lineGap + Math.round((step - lineGap) * 0.45));
       }
-      curY += 206;
+      curY += step;
     });
 
     const sigRule = ctx.createLinearGradient(w / 2 - 180, 0, w / 2 + 180, 0);
@@ -334,7 +395,7 @@ export async function savePoemCard(
     ctx.stroke();
 
     ctx.fillStyle = light ? '#532a39' : '#d4c2c7';
-    ctx.font = 'italic 500 30px "Cormorant Garamond", Georgia, serif';
+    ctx.font = 'italic 400 30px "Cormorant Garamond", Georgia, serif';
     ctx.fillText('Presented by Nyi Min Htet ♥', w / 2, 1212);
 
     ctx.fillStyle = light ? '#7c2038' : '#e8c9c1';
@@ -401,18 +462,39 @@ export function clampPan(nx: number, ny: number, scale: number, width: number, h
 }
 
 const focusSel =
-  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  'button:not(:disabled), a[href], area[href], input:not(:disabled):not([type="hidden"]), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
+
+function isVisibleFocusable(el: HTMLElement): boolean {
+  if (el.closest('[hidden], [inert]')) return false;
+  const cs = typeof getComputedStyle === 'function' ? getComputedStyle(el) : null;
+  if (cs) {
+    if (cs.display === 'none' || cs.visibility === 'hidden' || cs.visibility === 'collapse') {
+      return false;
+    }
+    if (el.offsetParent === null) {
+      if (cs.position !== 'fixed') return false;
+      let p: HTMLElement | null = el.parentElement;
+      while (p) {
+        if (getComputedStyle(p).display === 'none') return false;
+        p = p.parentElement;
+      }
+    }
+    return true;
+  }
+  return el.offsetParent !== null;
+}
 
 export function trapDialogTab(e: KeyboardEvent, box: HTMLElement | null) {
   if (e.key !== 'Tab' || !box) return;
-  const list = Array.from(box.querySelectorAll<HTMLElement>(focusSel)).filter(
-    (el) => el.offsetParent !== null || el === document.activeElement,
-  );
-  if (list.length === 0) return;
+  const list = Array.from(box.querySelectorAll<HTMLElement>(focusSel)).filter(isVisibleFocusable);
+  if (list.length === 0) {
+    e.preventDefault();
+    return;
+  }
   const first = list[0];
   const last = list[list.length - 1];
   const active = document.activeElement as HTMLElement | null;
-  if (!active || !box.contains(active)) {
+  if (!active || !list.includes(active)) {
     e.preventDefault();
     (e.shiftKey ? last : first).focus();
     return;

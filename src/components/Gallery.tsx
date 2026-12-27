@@ -405,9 +405,6 @@ export function Gallery({ lightboxOpen, coverOpen, onTab, onLightbox, onNotify }
                         >
                           {ed.label}
                         </span>
-                        <span className="mt-0.5 hidden text-[0.74rem] text-[var(--muted)] sm:block">
-                          {ed.desc}
-                        </span>
                       </span>
                     </button>
                     <button

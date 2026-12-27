@@ -30,7 +30,7 @@ export const editions: Edition[] = [
     downloadName: 'yunn-waddy-lwin-original-art.jpg',
     title: 'Just the bouquet',
     alt: 'Bouquet Artwork Clean',
-    label: 'No Name',
+    label: 'Just the Bouquet',
     desc: 'Just the bouquet',
     thumbAlt: 'No Name Version',
   },

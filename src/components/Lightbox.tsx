@@ -328,7 +328,7 @@ export function Lightbox({ open, items, index, onClose, onIndex, onNotify }: Lig
             }}
             onPointerCancel={clearGestures}
             onLostPointerCapture={clearGestures}
-            className="flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-[10px]"
+            className="flex min-h-0 max-h-[calc(90dvh-136px)] flex-1 items-center justify-center overflow-hidden rounded-[10px] sm:max-h-[calc(90dvh-92px)]"
           >
             <img
               src={item.previewSrc ?? item.src}
@@ -342,7 +342,7 @@ export function Lightbox({ open, items, index, onClose, onIndex, onNotify }: Lig
                 transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${scale})`,
                 transformOrigin: 'center center',
               }}
-              className={`block max-h-full max-w-full touch-none select-none rounded-[10px] object-contain ${
+              className={`block h-auto max-h-[calc(90dvh-136px)] w-auto max-w-full touch-none select-none rounded-[10px] object-contain sm:max-h-[calc(90dvh-92px)] ${
                 dragging ? '' : 'transition-transform duration-150'
               } ${
                 zoomed ? (dragging ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-zoom-in'
